@@ -1,0 +1,545 @@
+"use client";
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import {
+  clearStoreTokens,
+  getStoreTokens,
+  saveStoreTokens,
+  storeFetch,
+} from "@/lib/api";
+import {
+  Address,
+  BannerAd,
+  Coupon,
+  Customer,
+  OnlineOrder,
+  Product,
+  ShopSettings,
+} from "@/lib/types";
+
+export interface CartItem {
+  productId: string;
+  variantId: string;
+  productName: string;
+  brand: string;
+  slug: string;
+  image: string;
+  mlSize: string;
+  sku: string;
+  price: number;
+  maxStock: number;
+  qty: number;
+}
+
+const DEFAULT_PUBLIC_SETTINGS: ShopSettings = {
+  shopName: "AMIN Perfumes",
+  tagline: "Artisanal Indian Oud, Pure Attars & Fine Fragrances",
+  address: "42 Heritage Colaba Causeway, Near Taj Mahal Palace, Mumbai 400001",
+  phone: "+91 98201 55410",
+  email: "concierge@aminperfumes.in",
+  gstin: "27AABCA8942K1Z5",
+  invoiceFooter:
+    "Thank you for choosing AMIN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",
+  deliveryCharge: 99,
+  freeDeliveryAbove: 999,
+  lowStockDefault: 8,
+  helperCanDiscount: false,
+};
+
+const CART_STORAGE_KEY = "amin_store_cart";
+const WISHLIST_STORAGE_KEY = "amin_store_wishlist";
+
+interface AppStateContextValue {
+  loading: boolean;
+  products: Product[];
+  banners: BannerAd[];
+  settings: ShopSettings;
+  orders: OnlineOrder[];
+
+  cart: CartItem[];
+  cartCount: number;
+  cartSubtotal: number;
+  cartDrawerOpen: boolean;
+  setCartDrawerOpen: (open: boolean) => void;
+  addToCart: (product: Product, variantId: string, qty?: number) => void;
+  updateCartQty: (variantId: string, qty: number) => void;
+  removeFromCart: (variantId: string) => void;
+  clearCart: () => void;
+
+  appliedCoupon: Coupon | null;
+  applyCouponCode: (
+    code: string
+  ) => Promise<{ ok: boolean; message: string }>;
+  clearCoupon: () => void;
+  wishlistIds: string[];
+  toggleWishlist: (productId: string) => void;
+
+  activeCustomer: Customer | null;
+  loginCustomer: (
+    phone: string,
+    dob: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  registerCustomerQuick: (
+    name: string,
+    phone: string,
+    dob: string
+  ) => Promise<Customer>;
+  logoutCustomer: () => void;
+  addCustomerAddress: (addr: Omit<Address, "id">) => Promise<void>;
+  setDefaultAddress: (addrId: string) => Promise<void>;
+  deleteCustomerAddress: (addrId: string) => Promise<void>;
+
+  createRazorpayOrder: () => Promise<{
+    razorpayOrderId: string;
+    amountPaise: number;
+    currency: string;
+    keyId: string;
+  }>;
+  verifyRazorpayPayment: (params: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+    customerName: string;
+    customerPhone: string;
+    dob?: string;
+    address: Address;
+  }) => Promise<OnlineOrder>;
+
+  refreshStore: () => Promise<void>;
+  toastMessage: string | null;
+  showToast: (msg: string) => void;
+}
+
+const AppStateContext = createContext<AppStateContextValue | null>(null);
+
+function normalizeDob(dobInput: string): string {
+  // Convert YYYY-MM-DD (HTML <input type="date">) to DD/MM/YYYY if needed
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dobInput)) {
+    const [yyyy, mm, dd] = dobInput.split("-");
+    return `${dd}/${mm}/${yyyy}`;
+  }
+  return dobInput;
+}
+
+export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [banners, setBanners] = useState<BannerAd[]>([]);
+  const [settings, setSettings] = useState<ShopSettings>(
+    DEFAULT_PUBLIC_SETTINGS
+  );
+  const [orders, setOrders] = useState<OnlineOrder[]>([]);
+  const [activeCustomer, setActiveCustomer] = useState<Customer | null>(null);
+
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  }, []);
+
+  // Hydrate cart & wishlist from localStorage once mounted
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem(CART_STORAGE_KEY);
+      if (savedCart) setCart(JSON.parse(savedCart) as CartItem[]);
+      const savedWish = localStorage.getItem(WISHLIST_STORAGE_KEY);
+      if (savedWish) setWishlistIds(JSON.parse(savedWish) as string[]);
+    } catch {
+      // Ignore corrupted local storage
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistIds));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [wishlistIds]);
+
+  const loadCustomerSession = useCallback(async () => {
+    const { accessToken } = getStoreTokens();
+    if (!accessToken) {
+      setActiveCustomer(null);
+      setOrders([]);
+      return;
+    }
+    try {
+      const [me, myOrders] = await Promise.all([
+        storeFetch<Customer>("/customers/me"),
+        storeFetch<OnlineOrder[]>("/orders/my"),
+      ]);
+      setActiveCustomer(me);
+      setOrders(myOrders);
+    } catch {
+      clearStoreTokens();
+      setActiveCustomer(null);
+      setOrders([]);
+    }
+  }, []);
+
+  const refreshStore = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [prods, bans, pubSettings] = await Promise.all([
+        storeFetch<Product[]>("/products").catch(() => []),
+        storeFetch<BannerAd[]>("/marketing/banners").catch(() => []),
+        storeFetch<Partial<ShopSettings>>("/settings/public").catch(() => null),
+      ]);
+      setProducts(prods);
+      setBanners(bans);
+      if (pubSettings) {
+        setSettings((prev) => ({ ...prev, ...pubSettings }));
+      }
+      await loadCustomerSession();
+    } finally {
+      setLoading(false);
+    }
+  }, [loadCustomerSession]);
+
+  useEffect(() => {
+    void refreshStore();
+  }, [refreshStore]);
+
+  const cartCount = useMemo(
+    () => cart.reduce((acc, item) => acc + item.qty, 0),
+    [cart]
+  );
+
+  const cartSubtotal = useMemo(
+    () => cart.reduce((acc, item) => acc + item.price * item.qty, 0),
+    [cart]
+  );
+
+  const addToCart = (product: Product, variantId: string, qty = 1) => {
+    const variant = product.variants.find((v) => v.id === variantId);
+    if (!variant || variant.stock <= 0) {
+      showToast("This bottle size is currently out of stock.");
+      return;
+    }
+
+    setCart((prev) => {
+      const existing = prev.find((i) => i.variantId === variantId);
+      if (existing) {
+        const nextQty = Math.min(variant.stock, existing.qty + qty);
+        if (nextQty === existing.qty) {
+          showToast(`Maximum available stock (${variant.stock}) reached.`);
+          return prev;
+        }
+        return prev.map((i) =>
+          i.variantId === variantId ? { ...i, qty: nextQty } : i
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          variantId: variant.id,
+          productName: product.name,
+          brand: product.brand,
+          slug: product.slug,
+          image: product.images[0] ?? "/images/prod-oud-elixir.jpg",
+          mlSize: variant.mlSize,
+          sku: variant.sku,
+          price: variant.price,
+          maxStock: variant.stock,
+          qty: Math.min(variant.stock, qty),
+        },
+      ];
+    });
+    setCartDrawerOpen(true);
+    showToast(`Added ${product.name} (${variant.mlSize}) to cart`);
+  };
+
+  const updateCartQty = (variantId: string, qty: number) => {
+    if (qty <= 0) {
+      setCart((prev) => prev.filter((i) => i.variantId !== variantId));
+      return;
+    }
+    setCart((prev) =>
+      prev.map((i) =>
+        i.variantId === variantId
+          ? { ...i, qty: Math.min(i.maxStock, qty) }
+          : i
+      )
+    );
+  };
+
+  const removeFromCart = (variantId: string) => {
+    setCart((prev) => prev.filter((i) => i.variantId !== variantId));
+  };
+
+  const clearCart = () => {
+    setCart([]);
+    setAppliedCoupon(null);
+  };
+
+  const applyCouponCode = async (code: string) => {
+    try {
+      const res = await storeFetch<{ valid: boolean; coupon: Coupon }>(
+        "/marketing/coupons/validate",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            code: code.trim().toUpperCase(),
+            subtotal: cartSubtotal,
+          }),
+        }
+      );
+      setAppliedCoupon(res.coupon);
+      showToast(`Coupon ${res.coupon.code} applied!`);
+      return { ok: true, message: `Applied ${res.coupon.code}` };
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Invalid or expired coupon code.";
+      return { ok: false, message };
+    }
+  };
+
+  const clearCoupon = () => setAppliedCoupon(null);
+
+  const toggleWishlist = (productId: string) => {
+    setWishlistIds((prev) => {
+      const exists = prev.includes(productId);
+      showToast(exists ? "Removed from wishlist" : "Saved to wishlist");
+      return exists
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId];
+    });
+  };
+
+  const loginCustomer = async (phone: string, dob: string) => {
+    const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+    try {
+      const res = await storeFetch<{
+        accessToken: string;
+        refreshToken: string;
+      }>(
+        "/auth/customer/login",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            phone: cleanPhone,
+            dob: normalizeDob(dob),
+          }),
+        },
+        false
+      );
+      saveStoreTokens(res.accessToken, res.refreshToken);
+      await loadCustomerSession();
+      showToast("Signed in successfully.");
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Sign in failed",
+      };
+    }
+  };
+
+  const registerCustomerQuick = async (
+    name: string,
+    phone: string,
+    dob: string
+  ): Promise<Customer> => {
+    const cleanPhone = phone.replace(/\D/g, "").slice(-10);
+    const res = await storeFetch<{
+      accessToken: string;
+      refreshToken: string;
+      user: Customer;
+    }>(
+      "/auth/customer/register",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: cleanPhone,
+          dob: normalizeDob(dob),
+        }),
+      },
+      false
+    );
+    saveStoreTokens(res.accessToken, res.refreshToken);
+    await loadCustomerSession();
+    return res.user;
+  };
+
+  const logoutCustomer = () => {
+    clearStoreTokens();
+    setActiveCustomer(null);
+    setOrders([]);
+    showToast("Signed out.");
+  };
+
+  const addCustomerAddress = async (addr: Omit<Address, "id">) => {
+    await storeFetch("/customers/me/addresses", {
+      method: "POST",
+      body: JSON.stringify(addr),
+    });
+    await loadCustomerSession();
+    showToast("Delivery address saved.");
+  };
+
+  const setDefaultAddress = async (addrId: string) => {
+    await storeFetch(`/customers/me/addresses/${addrId}/default`, {
+      method: "PATCH",
+    });
+    await loadCustomerSession();
+    showToast("Default delivery address updated.");
+  };
+
+  const deleteCustomerAddress = async (addrId: string) => {
+    await storeFetch(`/customers/me/addresses/${addrId}`, {
+      method: "DELETE",
+    });
+    await loadCustomerSession();
+    showToast("Address removed.");
+  };
+
+  const createRazorpayOrder = async () => {
+    return storeFetch<{
+      razorpayOrderId: string;
+      amountPaise: number;
+      currency: string;
+      keyId: string;
+    }>("/payments/razorpay/order", {
+      method: "POST",
+      body: JSON.stringify({
+        couponCode: appliedCoupon?.code,
+        customerPhone: activeCustomer?.phone,
+        items: cart.map((c) => ({
+          variantId: c.variantId,
+          qty: c.qty,
+        })),
+      }),
+    });
+  };
+
+  const verifyRazorpayPayment = async ({
+    razorpay_order_id,
+    razorpay_payment_id,
+    razorpay_signature,
+    customerName,
+    customerPhone,
+    dob,
+    address,
+  }: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+    customerName: string;
+    customerPhone: string;
+    dob?: string;
+    address: Address;
+  }) => {
+    const cleanPhone = customerPhone.replace(/\D/g, "").slice(-10);
+    const created = await storeFetch<OnlineOrder>("/payments/razorpay/verify", {
+      method: "POST",
+      body: JSON.stringify({
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature,
+        customerName: customerName.trim(),
+        customerPhone: cleanPhone,
+        dob: dob ? normalizeDob(dob) : undefined,
+        couponCode: appliedCoupon?.code,
+        address: {
+          label: address.label,
+          recipientName: address.recipientName,
+          phone: address.phone,
+          line1: address.line1,
+          line2: address.line2,
+          city: address.city,
+          state: address.state,
+          pincode: address.pincode,
+          isDefault: address.isDefault,
+        },
+        items: cart.map((c) => ({
+          variantId: c.variantId,
+          qty: c.qty,
+        })),
+      }),
+    });
+
+    setOrders((prev) => [created, ...prev]);
+    clearCart();
+    void refreshStore();
+    showToast(`Order ${created.orderNo} confirmed & stock synced!`);
+    return created;
+  };
+
+  return (
+    <AppStateContext.Provider
+      value={{
+        loading,
+        products,
+        banners,
+        settings,
+        orders,
+        cart,
+        cartCount,
+        cartSubtotal,
+        cartDrawerOpen,
+        setCartDrawerOpen,
+        addToCart,
+        updateCartQty,
+        removeFromCart,
+        clearCart,
+        appliedCoupon,
+        applyCouponCode,
+        clearCoupon,
+        wishlistIds,
+        toggleWishlist,
+        activeCustomer,
+        loginCustomer,
+        registerCustomerQuick,
+        logoutCustomer,
+        addCustomerAddress,
+        setDefaultAddress,
+        deleteCustomerAddress,
+        createRazorpayOrder,
+        verifyRazorpayPayment,
+        refreshStore,
+        toastMessage,
+        showToast,
+      }}
+    >
+      {children}
+      {toastMessage && (
+        <div className="no-print fixed bottom-5 right-5 z-50 border border-[#C5A059] bg-[#121212] px-5 py-3 text-xs font-medium text-white shadow-xl">
+          {toastMessage}
+        </div>
+      )}
+    </AppStateContext.Provider>
+  );
+}
+
+export function useAppState() {
+  const ctx = useContext(AppStateContext);
+  if (!ctx) {
+    throw new Error("useAppState must be used inside AppStateProvider");
+  }
+  return ctx;
+}

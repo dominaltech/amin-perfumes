@@ -1,0 +1,65 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthCustomerId } from "@/lib/server/auth";
+import { paiseToRupees } from "@/lib/server/domain";
+import { getSupabaseAdmin } from "@/lib/server/supabase";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  try {
+    const customerId = getAuthCustomerId(req);
+    if (!customerId) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+
+    const sb = getSupabaseAdmin();
+    const { data: c, error } = await sb
+      .from("Customer")
+      .select(
+        "*, addresses:Address(*), orders:Order(totalPaise, orderStatus), bills:Bill(totalPaise, isCancelled)"
+      )
+      .eq("id", customerId)
+      .maybeSingle();
+
+    if (error || !c) {
+      return NextResponse.json({ message: "Customer not found" }, { status: 404 });
+    }
+
+    const orders = (c.orders ?? []) as Array<{
+      totalPaise: number;
+      orderStatus: string;
+    }>;
+    const bills = (c.bills ?? []) as Array<{
+      totalPaise: number;
+      isCancelled: boolean;
+    }>;
+    const onlineSpend = orders
+      .filter((o) => o.orderStatus !== "CANCELLED")
+      .reduce((s, o) => s + Number(o.totalPaise ?? 0), 0);
+    const offlineSpend = bills
+      .filter((b) => !b.isCancelled)
+      .reduce((s, b) => s + Number(b.totalPaise ?? 0), 0);
+
+    const addresses = ((c.addresses ?? []) as Array<Record<string, unknown>>)
+      .slice()
+      .sort((a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)));
+
+    return NextResponse.json({
+      id: c.id,
+      name: c.name,
+      phone: c.phone,
+      dobSet: Boolean(c.dobHash),
+      joinedAt: c.createdAt,
+      addresses,
+      onlineOrdersCount: orders.length,
+      offlineBillsCount: bills.length,
+      totalSpend: paiseToRupees(onlineSpend + offlineSpend),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { message: err instanceof Error ? err.message : "Failed to load profile" },
+      { status: 500 }
+    );
+  }
+}
+

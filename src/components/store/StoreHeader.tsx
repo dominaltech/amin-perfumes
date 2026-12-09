@@ -1,0 +1,622 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
+  Heart,
+  Menu,
+  Package,
+  Search,
+  ShoppingBag,
+  User,
+  X,
+} from "lucide-react";
+import { useAppState } from "@/components/providers/AppStateProvider";
+import { formatINR } from "@/lib/format";
+
+const NAV_ITEMS = [
+  { label: "Shop All", href: "/products" },
+  {
+    label: "Perfumes",
+    href: "/products?category=Men",
+    children: [
+      { label: "Men's Perfumes", href: "/products?category=Men", image: "/images/prod-blue-aqua.jpg" },
+      { label: "Women's Perfumes", href: "/products?category=Women", image: "/images/prod-saffron-edp.jpg" },
+      { label: "Unisex Signatures", href: "/products?category=Unisex", image: "/images/prod-emerald-oud.jpg" },
+      { label: "Oud & Woody Notes", href: "/products?scent=Oud+%26+Woody", image: "/images/prod-cambodi-oud.jpg" },
+      { label: "Floral & Rose Notes", href: "/products?scent=Floral+%26+Rose", image: "/images/prod-white-musk.jpg" },
+    ],
+  },
+  { label: "Attar", href: "/products?category=Attar" },
+  { label: "Oud Series", href: "/products?category=Oud" },
+  { label: "Bakhoor", href: "/products?category=Bakhoor" },
+  { label: "Gift Sets", href: "/products?category=Gift+Sets" },
+  { label: "Bestsellers", href: "/products?sort=bestsellers" },
+];
+
+const MENU_CATEGORIES = [
+  {
+    label: "Shop All",
+    subtitle: "Complete Luxury Collection",
+    href: "/products",
+    image: "/images/prod-oud-elixir.jpg",
+  },
+  {
+    label: "Perfumes (Men)",
+    subtitle: "Woody, Marine & Spicy EDPs",
+    href: "/products?category=Men",
+    image: "/images/prod-blue-aqua.jpg",
+  },
+  {
+    label: "Perfumes (Women)",
+    subtitle: "Saffron, Rose & Floral Extraits",
+    href: "/products?category=Women",
+    image: "/images/prod-saffron-edp.jpg",
+  },
+  {
+    label: "Unisex Reserve",
+    subtitle: "Signature Musk & Oud Blends",
+    href: "/products?category=Unisex",
+    image: "/images/prod-emerald-oud.jpg",
+  },
+  {
+    label: "Pure Attar",
+    subtitle: "Concentrated Perfume Oils",
+    href: "/products?category=Attar",
+    image: "/images/prod-royal-attar.jpg",
+  },
+  {
+    label: "Oud Series",
+    subtitle: "Aged Assam & Cambodi Agarwood",
+    href: "/products?category=Oud",
+    image: "/images/prod-cambodi-oud.jpg",
+  },
+  {
+    label: "Bakhoor & Dakhoon",
+    subtitle: "Home Incense & Brass Burners",
+    href: "/products?category=Bakhoor",
+    image: "/images/prod-bakhoor.jpg",
+  },
+  {
+    label: "Luxury Gift Sets",
+    subtitle: "Velvet Coffrets & Discovery Boxes",
+    href: "/products?category=Gift+Sets",
+    image: "/images/prod-gift-box.jpg",
+  },
+  {
+    label: "Bestsellers",
+    subtitle: "Most Loved Scents Across India",
+    href: "/products?sort=bestsellers",
+    image: "/images/prod-white-musk.jpg",
+  },
+];
+
+const TRENDING_TERMS = [
+  { label: "Oud", href: "/products?category=Oud" },
+  { label: "Attar", href: "/products?category=Attar" },
+  { label: "Saffron", href: "/products?q=Saffron" },
+  { label: "White Musk", href: "/products?q=Musk" },
+  { label: "Bakhoor", href: "/products?category=Bakhoor" },
+  { label: "Gift Sets", href: "/products?category=Gift+Sets" },
+  { label: "Men", href: "/products?category=Men" },
+  { label: "Women", href: "/products?category=Women" },
+];
+
+export function StoreHeader() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const {
+    products,
+    cartCount,
+    wishlistIds,
+    setCartDrawerOpen,
+    activeCustomer,
+    addToCart,
+  } = useAppState();
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [megaOpen, setMegaOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const isHome = pathname === "/";
+  const transparentMode = isHome && !scrolled;
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen && !searchOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.history.pushState({ overlay: true }, "");
+    const onPopState = () => {
+      setMenuOpen(false);
+      setSearchOpen(false);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [menuOpen, searchOpen]);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return products.filter((p) => p.isActive && p.isFeatured).slice(0, 4);
+    return products
+      .filter(
+        (p) =>
+          p.isActive &&
+          (p.name.toLowerCase().includes(q) ||
+            p.category.toLowerCase().includes(q) ||
+            p.scentFamily.toLowerCase().includes(q) ||
+            p.topNotes.some((n) => n.toLowerCase().includes(q)) ||
+            p.heartNotes.some((n) => n.toLowerCase().includes(q)))
+      )
+      .slice(0, 4);
+  }, [products, searchQuery]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSearchOpen(false);
+    router.push(`/products?q=${encodeURIComponent(searchQuery.trim())}`);
+  };
+
+  return (
+    <header
+      className={`${
+        isHome ? "fixed top-0 left-0 right-0" : "sticky top-0"
+      } z-40 w-full transition-all duration-300`}
+    >
+      {/* Announcement Strip — collapses smoothly on scroll */}
+      <div
+        className={`overflow-hidden bg-white text-[11px] text-[#654D3E] transition-all duration-300 ${
+          scrolled
+            ? "max-h-0 border-b-0 py-0 opacity-0"
+            : "max-h-10 border-b border-neutral-100 px-4 py-1.5 opacity-100"
+        }`}
+      >
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+          <span className="hidden md:inline text-[10.5px] font-medium text-neutral-500">
+            Free Express Delivery Above ₹999
+          </span>
+          <p className="mx-auto text-center font-medium truncate">
+            <span className="text-[#8C705F]">✦</span> Loved. Rated. Repeated.{" "}
+            <Link
+              href="/products?sort=bestsellers"
+              className="underline underline-offset-2 hover:text-[#8C705F]"
+            >
+              Shop Bestsellers
+            </Link>{" "}
+            <span className="text-[#8C705F]">✦</span>
+          </p>
+          <div className="hidden md:flex items-center gap-3 text-[10.5px] font-medium text-neutral-600">
+            <Link href="/orders" className="hover:text-[#654D3E]">
+              Track Order
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Nav Bar — Transparent Directly On Pics at top, Frosted Glassmorphism on Scroll */}
+      <div
+        className={`transition-all duration-300 ${
+          transparentMode
+            ? "bg-transparent text-white border-b border-transparent"
+            : "bg-white/75 backdrop-blur-xl backdrop-saturate-150 text-[#654D3E] border-b border-black/8 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
+        }`}
+      >
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:h-[68px] lg:px-8">
+          <div className="flex items-center gap-1.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open categories menu"
+              className={`p-1.5 transition-colors cursor-pointer ${
+                transparentMode
+                  ? "text-white hover:text-[#EFE9E3]"
+                  : "text-[#654D3E] hover:text-[#8C705F]"
+              }`}
+            >
+              <Menu className="h-[20px] w-[20px] stroke-[1.7]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search perfumes"
+              className={`p-1.5 transition-colors lg:hidden cursor-pointer ${
+                transparentMode
+                  ? "text-white hover:text-[#EFE9E3]"
+                  : "text-[#654D3E] hover:text-[#8C705F]"
+              }`}
+            >
+              <Search className="h-[19px] w-[19px] stroke-[1.7]" />
+            </button>
+
+            <Link href="/" className="hidden lg:flex flex-col items-start ml-1">
+              <span
+                className={`font-serif text-[28px] font-semibold tracking-[0.26em] leading-none transition-colors ${
+                  transparentMode ? "text-white" : "text-[#654D3E]"
+                }`}
+              >
+                AMIN
+              </span>
+              <span
+                className={`mt-1 text-[8px] font-semibold uppercase tracking-[0.4em] ${
+                  transparentMode ? "text-[#EFE9E3]" : "text-[#8C705F]"
+                }`}
+              >
+                Perfumes
+              </span>
+            </Link>
+          </div>
+
+          {/* Mobile Centered Brand Wordmark */}
+          <Link href="/" className="flex flex-col items-center lg:hidden">
+            <span
+              className={`font-serif text-xl font-semibold tracking-[0.26em] leading-none transition-colors ${
+                transparentMode ? "text-white" : "text-[#654D3E]"
+              }`}
+            >
+              AMIN
+            </span>
+            <span
+              className={`mt-0.5 text-[7px] font-semibold uppercase tracking-[0.38em] ${
+                transparentMode ? "text-[#EFE9E3]" : "text-[#8C705F]"
+              }`}
+            >
+              Perfumes
+            </span>
+          </Link>
+
+          {/* Desktop Navigation */}
+          <nav className="hidden lg:flex items-center gap-7">
+            {NAV_ITEMS.map((item) =>
+              item.children ? (
+                <div
+                  key={item.label}
+                  className="relative"
+                  onMouseEnter={() => setMegaOpen(true)}
+                  onMouseLeave={() => setMegaOpen(false)}
+                >
+                  <Link
+                    href={item.href}
+                    className={`inline-flex items-center gap-1 py-5 text-[11.5px] font-medium uppercase tracking-[0.12em] transition-colors ${
+                      transparentMode
+                        ? "text-white hover:text-[#EFE9E3]"
+                        : "text-[#654D3E] hover:text-[#8C705F]"
+                    }`}
+                  >
+                    {item.label}
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </Link>
+                  {megaOpen && (
+                    <div className="animate-fade-up absolute left-0 top-full w-64 border border-[#E6DDD5] bg-white/95 backdrop-blur-xl p-3.5 shadow-xl text-[#654D3E]">
+                      <p className="mb-2 px-2 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#8C705F]">
+                        Fragrances
+                      </p>
+                      <div className="flex flex-col gap-1">
+                        {item.children.map((sub) => (
+                          <Link
+                            key={sub.label}
+                            href={sub.href}
+                            onClick={() => setMegaOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xs px-2 py-1.5 text-xs font-medium text-[#654D3E] hover:bg-[#F8F5F2] hover:text-[#654D3E]"
+                          >
+                            <img
+                              src={sub.image}
+                              alt={sub.label}
+                              className="h-7 w-7 rounded-full object-cover bg-[#F8F5F2]"
+                            />
+                            <span>{sub.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={`py-2 text-[11.5px] font-medium uppercase tracking-[0.12em] transition-colors ${
+                    transparentMode
+                      ? "text-white hover:text-[#EFE9E3]"
+                      : "text-[#654D3E] hover:text-[#8C705F]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              )
+            )}
+          </nav>
+
+          {/* Right Utility Icons — Clean Icon-Only Bag with Number Badge */}
+          <div className="flex items-center gap-1 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search perfumes"
+              className={`hidden lg:inline-flex p-2 transition-colors cursor-pointer ${
+                transparentMode
+                  ? "text-white hover:text-[#EFE9E3]"
+                  : "text-[#654D3E] hover:text-[#8C705F]"
+              }`}
+            >
+              <Search className="h-[18px] w-[18px] stroke-[1.7]" />
+            </button>
+
+            <Link
+              href={activeCustomer ? "/profile" : "/login"}
+              aria-label="Customer account"
+              className={`inline-flex items-center gap-1.5 p-1.5 sm:p-2 transition-colors ${
+                transparentMode
+                  ? "text-white hover:text-[#EFE9E3]"
+                  : "text-[#654D3E] hover:text-[#8C705F]"
+              }`}
+            >
+              <User className="h-[19px] w-[19px] stroke-[1.7]" />
+              <span className="hidden xl:inline text-[11px] font-medium max-w-20 truncate">
+                {activeCustomer ? activeCustomer.name.split(" ")[0] : "Account"}
+              </span>
+            </Link>
+
+            <Link
+              href="/products?wishlist=1"
+              aria-label="Wishlist"
+              className={`relative p-1.5 sm:p-2 transition-colors ${
+                transparentMode
+                  ? "text-white hover:text-[#EFE9E3]"
+                  : "text-[#654D3E] hover:text-[#8C705F]"
+              }`}
+            >
+              <Heart className="h-[19px] w-[19px] stroke-[1.7]" />
+              {wishlistIds.length > 0 && (
+                <span className="absolute right-0 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#8C705F] px-1 text-[9px] font-bold text-white">
+                  {wishlistIds.length}
+                </span>
+              )}
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setCartDrawerOpen(true)}
+              aria-label="Open shopping cart"
+              className={`relative p-1.5 sm:p-2 transition-colors cursor-pointer ${
+                transparentMode
+                  ? "text-white hover:text-[#EFE9E3]"
+                  : "text-[#654D3E] hover:text-[#8C705F]"
+              }`}
+            >
+              <ShoppingBag className="h-[19px] w-[19px] stroke-[1.7]" />
+              <span
+                className={`absolute right-0 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold ${
+                  transparentMode
+                    ? "bg-[#EFE9E3] text-[#654D3E]"
+                    : "bg-[#654D3E] text-white"
+                }`}
+              >
+                {cartCount}
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Left-Sliding Hamburger Drawer With Bottom-To-Top Staggered Content */}
+      {menuOpen && (
+        <div className="fixed inset-0 z-50 flex">
+          <div className="animate-slide-left relative flex w-[88vw] max-w-sm flex-col bg-white/95 backdrop-blur-xl shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#E6DDD5] bg-[#F8F5F2] px-5 py-4">
+              <div>
+                <span className="font-serif text-xl font-semibold tracking-[0.26em] text-[#654D3E]">
+                  AMIN
+                </span>
+                <p className="text-[8px] font-semibold uppercase tracking-[0.34em] text-[#8C705F]">
+                  Explore Categories
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close menu"
+                className="p-1.5 text-[#654D3E] hover:text-[#8C705F]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+              <div className="space-y-2">
+                {MENU_CATEGORIES.map((cat, idx) => (
+                  <Link
+                    key={cat.label}
+                    href={cat.href}
+                    onClick={() => setMenuOpen(false)}
+                    style={{ animationDelay: `${60 + idx * 38}ms` }}
+                    className="animate-bottom-to-top group flex items-center gap-3.5 rounded-[4px] border border-neutral-100 bg-white p-2.5 transition-all hover:border-[#8C705F] hover:bg-[#F8F5F2]"
+                  >
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-neutral-200 bg-[#F8F5F2]">
+                      <img
+                        src={cat.image}
+                        alt={cat.label}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#654D3E]">
+                        {cat.label}
+                      </p>
+                      <p className="truncate text-[11px] text-neutral-500">
+                        {cat.subtitle}
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-neutral-400 group-hover:text-[#8C705F]" />
+                  </Link>
+                ))}
+              </div>
+
+              <div
+                style={{ animationDelay: `${60 + MENU_CATEGORIES.length * 38}ms` }}
+                className="animate-bottom-to-top mt-5 grid grid-cols-2 gap-2 border-t border-[#E6DDD5] pt-4"
+              >
+                <Link
+                  href={activeCustomer ? "/profile" : "/login"}
+                  onClick={() => setMenuOpen(false)}
+                  className="btn-ajmal-outline py-2.5 text-[10.5px]"
+                >
+                  <User className="h-3.5 w-3.5" />
+                  {activeCustomer ? "Profile" : "Sign In"}
+                </Link>
+                <Link
+                  href="/orders"
+                  onClick={() => setMenuOpen(false)}
+                  className="btn-ajmal-outline py-2.5 text-[10.5px]"
+                >
+                  <Package className="h-3.5 w-3.5" />
+                  My Orders
+                </Link>
+              </div>
+            </div>
+          </div>
+          <div
+            className="flex-1 bg-black/50 backdrop-blur-xs"
+            onClick={() => setMenuOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Search Overlay */}
+      {searchOpen && (
+        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs">
+          <div className="animate-fade-up bg-white border-b border-[#E6DDD5] px-4 py-5 shadow-xl text-[#654D3E]">
+            <div className="mx-auto max-w-4xl">
+              <div className="flex items-center gap-3">
+                <form
+                  onSubmit={handleSearchSubmit}
+                  className="flex flex-1 items-center gap-2.5 rounded-full border border-neutral-300 bg-[#F8F5F2] px-4 py-2.5 focus-within:border-[#654D3E] focus-within:bg-white"
+                >
+                  <Search className="h-4 w-4 text-neutral-500" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search for Oud, Attar, Saffron..."
+                    className="w-full bg-transparent text-sm outline-none placeholder:text-neutral-500"
+                  />
+                </form>
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(false)}
+                  aria-label="Close search"
+                  className="p-2 text-neutral-600 hover:text-[#654D3E]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="mt-5">
+                <p className="mb-2.5 text-xs font-semibold text-[#654D3E]">
+                  Trending Searches
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {TRENDING_TERMS.map((term) => (
+                    <Link
+                      key={term.label}
+                      href={term.href}
+                      onClick={() => setSearchOpen(false)}
+                      className="inline-flex items-center gap-1 rounded-full border border-neutral-300 bg-white px-3 py-1 text-xs font-medium text-[#654D3E] hover:border-[#654D3E] transition-colors"
+                    >
+                      <ArrowUpRight className="h-3 w-3 text-neutral-500" />
+                      {term.label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-5">
+                <p className="mb-3 text-xs font-semibold text-[#654D3E]">
+                  {searchQuery.trim() ? "Matching Products" : "Top Products"}
+                </p>
+                <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1 sm:grid sm:grid-cols-4">
+                  {searchResults.map((p) => {
+                    const v = p.variants[0];
+                    const off =
+                      v?.mrp && v.mrp > v.price
+                        ? Math.round(((v.mrp - v.price) / v.mrp) * 100)
+                        : 0;
+                    return (
+                      <div
+                        key={p.id}
+                        className="flex w-40 shrink-0 flex-col sm:w-auto"
+                      >
+                        <Link
+                          href={`/products/${p.slug}`}
+                          onClick={() => setSearchOpen(false)}
+                          className="aspect-square overflow-hidden bg-[#F8F5F2]"
+                        >
+                          <img
+                            src={p.images[0]}
+                            alt={p.name}
+                            className="h-full w-full object-cover"
+                          />
+                        </Link>
+                        <Link
+                          href={`/products/${p.slug}`}
+                          onClick={() => setSearchOpen(false)}
+                          className="mt-2 line-clamp-1 text-xs font-medium text-[#654D3E] hover:underline"
+                        >
+                          {p.name} ({v?.mlSize})
+                        </Link>
+                        {off > 0 && (
+                          <span className="text-[11px] font-semibold text-[#1E7E34]">
+                            {off}% off
+                          </span>
+                        )}
+                        <div className="mt-0.5 flex items-baseline gap-1.5 text-xs">
+                          <span className="font-bold">{formatINR(v?.price ?? 0)}</span>
+                          {v?.mrp && (
+                            <span className="text-[10px] text-neutral-400 line-through">
+                              {formatINR(v.mrp)}
+                            </span>
+                          )}
+                        </div>
+                        {v && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              addToCart(p, v.id, 1);
+                              setSearchOpen(false);
+                            }}
+                            className="btn-ajmal-dark mt-2 py-2 text-[10px]"
+                          >
+                            Add to Cart
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="h-full w-full" onClick={() => setSearchOpen(false)} />
+        </div>
+      )}
+    </header>
+  );
+}

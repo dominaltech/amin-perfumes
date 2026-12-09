@@ -1,0 +1,221 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2 } from "lucide-react";
+import { useAppState } from "@/components/providers/AppStateProvider";
+import { formatINR } from "@/lib/format";
+
+export default function CartPage() {
+  const {
+    cart,
+    cartSubtotal,
+    updateCartQty,
+    removeFromCart,
+    settings,
+    appliedCoupon,
+    applyCouponCode,
+    clearCoupon,
+  } = useAppState();
+
+  const [couponCode, setCouponCode] = useState("");
+  const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
+
+  const discount = appliedCoupon
+    ? appliedCoupon.type === "PERCENT"
+      ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
+      : appliedCoupon.value
+    : 0;
+  const delivery =
+    cartSubtotal === 0 || cartSubtotal - discount >= settings.freeDeliveryAbove
+      ? 0
+      : settings.deliveryCharge;
+  const total = Math.max(0, cartSubtotal - discount + delivery);
+
+  const handleCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!couponCode.trim()) return;
+    const res = await applyCouponCode(couponCode);
+    setCouponFeedback(res.message);
+  };
+
+  return (
+    <div className="bg-white">
+      <div className="border-b border-[#E8E2D7] bg-[#FAF8F4] py-10">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#B88933]">
+            AMIN Fragrance Cart
+          </p>
+          <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-semibold">
+            Your Shopping Cart
+          </h1>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        {cart.length === 0 ? (
+          <div className="border border-[#E8E2D7] bg-[#FAF8F4] py-16 text-center">
+            <ShoppingBag className="mx-auto h-10 w-10 text-[#B88933]" />
+            <h2 className="mt-4 font-serif text-2xl font-semibold">
+              Your fragrance cart is empty
+            </h2>
+            <p className="mt-1 text-sm text-neutral-500">
+              Add your favourite Oud, Attar, or Eau de Parfum to continue.
+            </p>
+            <Link
+              href="/products"
+              className="mt-6 inline-block bg-[#141414] px-8 py-3 text-xs font-semibold uppercase tracking-[0.2em] text-white hover:bg-[#B88933]"
+            >
+              Browse Perfumes
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
+            <div className="divide-y divide-[#E8E2D7] border-t border-b border-[#E8E2D7]">
+              {cart.map((item) => (
+                <div key={item.variantId} className="flex gap-5 py-6">
+                  <Link
+                    href={`/products/${item.slug}`}
+                    className="h-24 w-24 shrink-0 overflow-hidden border border-[#E8E2D7] bg-[#F7F4EE]"
+                  >
+                    <img
+                      src={item.image}
+                      alt={item.productName}
+                      className="h-full w-full object-cover"
+                    />
+                  </Link>
+                  <div className="flex flex-1 flex-col justify-between">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#B88933]">
+                          {item.brand}
+                        </p>
+                        <Link
+                          href={`/products/${item.slug}`}
+                          className="font-serif text-xl font-semibold hover:text-[#B88933]"
+                        >
+                          {item.productName}
+                        </Link>
+                        <p className="mt-1 text-xs text-neutral-500">
+                          Volume: <strong>{item.mlSize}</strong> • SKU {item.sku}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.variantId)}
+                        className="text-neutral-400 hover:text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between">
+                      <div className="inline-flex items-center border border-[#E8E2D7]">
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(item.variantId, item.qty - 1)}
+                          className="px-3 py-1.5 hover:bg-[#FAF8F4]"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="px-4 text-xs font-semibold">{item.qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(item.variantId, item.qty + 1)}
+                          className="px-3 py-1.5 hover:bg-[#FAF8F4]"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-base font-bold">{formatINR(item.price * item.qty)}</p>
+                        <p className="text-[11px] text-neutral-400">
+                          {formatINR(item.price)} each
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <aside className="h-fit border border-[#E8E2D7] bg-[#FAF8F4] p-6">
+              <h2 className="font-serif text-2xl font-semibold">Order Summary</h2>
+
+              <form onSubmit={handleCoupon} className="mt-5 flex gap-2">
+                <div className="relative flex-1">
+                  <Tag className="absolute left-3 top-3 h-3.5 w-3.5 text-[#B88933]" />
+                  <input
+                    type="text"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                    placeholder="AMIN10 or OUD500"
+                    className="w-full border border-[#E8E2D7] bg-white py-2.5 pl-9 pr-3 text-xs uppercase outline-none focus:border-[#B88933]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="btn-ajmal-dark px-5"
+                >
+                  Apply
+                </button>
+              </form>
+              {couponFeedback && (
+                <p className="mt-2 text-xs text-[#B88933]">{couponFeedback}</p>
+              )}
+              {appliedCoupon && (
+                <div className="mt-2 flex items-center justify-between bg-[#E6D6B8]/40 px-3 py-1.5 text-xs">
+                  <span>
+                    <strong>{appliedCoupon.code}</strong> (-{formatINR(discount)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearCoupon}
+                    className="underline text-neutral-600"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+
+              <div className="mt-6 space-y-2.5 border-t border-[#E8E2D7] pt-4 text-sm">
+                <div className="flex justify-between text-neutral-600">
+                  <span>Subtotal</span>
+                  <span className="font-medium text-[#141414]">{formatINR(cartSubtotal)}</span>
+                </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Promo Discount</span>
+                    <span>-{formatINR(discount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-neutral-600">
+                  <span>Delivery</span>
+                  <span className="font-medium text-[#141414]">
+                    {delivery === 0 ? "FREE" : formatINR(delivery)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-[#E8E2D7] pt-3 text-base font-bold">
+                  <span>Total (INR)</span>
+                  <span>{formatINR(total)}</span>
+                </div>
+              </div>
+
+              <Link
+                href="/checkout"
+                className="btn-ajmal-dark mt-6 w-full py-4"
+              >
+                Proceed to Checkout <ArrowRight className="h-4 w-4" />
+              </Link>
+
+              <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-neutral-500">
+                <ShieldCheck className="h-4 w-4 text-[#B88933]" />
+                Stock reserved on order confirmation • Razorpay Protected
+              </p>
+            </aside>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
