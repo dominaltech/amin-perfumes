@@ -10,6 +10,117 @@ import {
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { ProductCard } from "@/components/store/ProductCard";
+import { BannerAd } from "@/lib/types";
+
+const FALLBACK_HERO_SLIDES: BannerAd[] = [
+  {
+    id: "fallback-bn-1",
+    eyebrow: "The Art of",
+    title: "Gifting",
+    subtitle: "Fragrances For Every Occasion.",
+    ctaLabel: "Shop Now",
+    link: "/products?category=Gift+Sets",
+    image: "/images/hero-gifting-emerald.jpg",
+    theme: "dark",
+    position: "HERO",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+    sortOrder: 1,
+    isActive: true,
+  },
+  {
+    id: "fallback-bn-2",
+    eyebrow: "The Art of",
+    title: "Sovereign Oud",
+    subtitle: "Aged Assam Agarwood & Concentrated Oils.",
+    ctaLabel: "Shop Now",
+    link: "/products?category=Oud",
+    image: "/images/hero-oud.jpg",
+    theme: "dark",
+    position: "HERO",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+    sortOrder: 2,
+    isActive: true,
+  },
+  {
+    id: "fallback-bn-3",
+    eyebrow: "Reserve Edition",
+    title: "For Him",
+    subtitle: "Crisp Bergamot, Sea Salt & Atlas Cedar.",
+    ctaLabel: "Shop Now",
+    link: "/products?category=Men",
+    image: "/images/hero-men-reserve.jpg",
+    theme: "dark",
+    position: "HERO",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+    sortOrder: 3,
+    isActive: true,
+  },
+  {
+    id: "fallback-bn-4",
+    eyebrow: "Signature Collection",
+    title: "Saffron & Rose",
+    subtitle: "Luminous Damask Rose & Golden Amber.",
+    ctaLabel: "Shop Now",
+    link: "/products?category=Women",
+    image: "/images/hero-attar.jpg",
+    theme: "light",
+    position: "HERO",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+    sortOrder: 4,
+    isActive: true,
+  },
+  {
+    id: "fallback-bn-5",
+    eyebrow: "Sacred Home Rituals",
+    title: "Royal Bakhoor",
+    subtitle: "Hand-Carved Brass Burners & Agarwood Incense.",
+    ctaLabel: "Shop Now",
+    link: "/products?category=Bakhoor",
+    image: "/images/hero-bakhoor-ritual.jpg",
+    theme: "dark",
+    position: "HERO",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+    sortOrder: 5,
+    isActive: true,
+  },
+  {
+    id: "fallback-bn-6",
+    eyebrow: "Artisanal Heritage",
+    title: "Pure Attars",
+    subtitle: "Traditional Copper Deg Distillation Since 1978.",
+    ctaLabel: "Shop Now",
+    link: "/products?category=Attar",
+    image: "/images/heritage-craft.jpg",
+    theme: "dark",
+    position: "HERO",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+    sortOrder: 6,
+    isActive: true,
+  },
+];
+
+const FALLBACK_MID_PROMO: BannerAd = {
+  id: "fallback-bn-7",
+  eyebrow: "ARTISANAL DISTILLATION SINCE 1978",
+  title: "From Copper Degs to Crystal Flacons",
+  subtitle:
+    "Discover traditional steam-distilled Kannauj attars and pure Dahn Al Oudh crafted with pure botanical extracts.",
+  ctaLabel: "Discover Pure Attars",
+  link: "/products?category=Attar",
+  image: "/images/heritage-craft.jpg",
+  theme: "dark",
+  position: "MID_PROMO",
+  startDate: "2026-01-01",
+  endDate: "2027-12-31",
+  sortOrder: 7,
+  isActive: true,
+};
 
 const CATEGORY_TILES = [
   {
@@ -58,13 +169,15 @@ const BESTSELLER_TABS = [
 ] as const;
 
 export default function HomePage() {
-  const { banners, products } = useAppState();
-  const heroSlides = banners
+  const { loading, banners, products } = useAppState();
+  const dbHeroSlides = banners
     .filter((b) => b.isActive && b.position === "HERO")
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  const midPromo = banners.find(
-    (b) => b.isActive && b.position === "MID_PROMO"
-  );
+  const heroSlides =
+    dbHeroSlides.length > 0 ? dbHeroSlides : FALLBACK_HERO_SLIDES;
+  const midPromo =
+    banners.find((b) => b.isActive && b.position === "MID_PROMO") ??
+    FALLBACK_MID_PROMO;
 
   const [slideIdx, setSlideIdx] = useState(0);
   const [bestsellerTab, setBestsellerTab] = useState<string>("ALL");
@@ -137,6 +250,8 @@ export default function HomePage() {
                 <img
                   src={slide.image}
                   alt={slide.title}
+                  loading="eager"
+                  decoding="async"
                   className="absolute inset-0 h-full w-full object-cover object-center"
                 />
                 <div
@@ -173,10 +288,44 @@ export default function HomePage() {
                   >
                     {slide.subtitle}
                   </p>
+                  <div className="mt-5">
+                    <Link
+                      href={slide.link}
+                      className={`inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors ${
+                        slide.theme === "dark"
+                          ? "bg-white text-[#2B1D16] hover:bg-[#EFE9E3]"
+                          : "bg-[#654D3E] text-white hover:bg-[#4e3b2f]"
+                      }`}
+                    >
+                      {slide.ctaLabel || "Shop Now"}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             );
           })}
+
+          {heroSlides.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={goPrev}
+                aria-label="Previous slide"
+                className="hidden sm:flex absolute left-4 top-1/2 z-20 -translate-y-1/2 h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#2B1D16]/45 text-white backdrop-blur-xs hover:bg-[#2B1D16]/75 transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                aria-label="Next slide"
+                className="hidden sm:flex absolute right-4 top-1/2 z-20 -translate-y-1/2 h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-[#2B1D16]/45 text-white backdrop-blur-xs hover:bg-[#2B1D16]/75 transition-colors cursor-pointer"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
 
           {heroSlides.length > 1 && (
             <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#2B1D16]/45 px-3 py-1.5 backdrop-blur-xs">
@@ -242,9 +391,18 @@ export default function HomePage() {
         </div>
 
         <div className="mt-7 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          {bestsellers.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
+          {loading && activeProducts.length === 0
+            ? Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="animate-pulse space-y-3">
+                  <div className="aspect-square bg-[#F8F5F2]" />
+                  <div className="h-3 w-1/3 bg-[#F0E9E2]" />
+                  <div className="h-4 w-3/4 bg-[#F0E9E2]" />
+                  <div className="h-8 w-full bg-[#F8F5F2]" />
+                </div>
+              ))
+            : bestsellers.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
         </div>
       </section>
 
@@ -275,6 +433,8 @@ export default function HomePage() {
                     <img
                       src={cat.image}
                       alt={cat.name}
+                      loading="eager"
+                      decoding="async"
                       className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   </div>
@@ -378,9 +538,18 @@ export default function HomePage() {
         </div>
 
         <div className="mt-7 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          {newArrivals.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
+          {loading && activeProducts.length === 0
+            ? Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="animate-pulse space-y-3">
+                  <div className="aspect-square bg-[#F8F5F2]" />
+                  <div className="h-3 w-1/3 bg-[#F0E9E2]" />
+                  <div className="h-4 w-3/4 bg-[#F0E9E2]" />
+                  <div className="h-8 w-full bg-[#F8F5F2]" />
+                </div>
+              ))
+            : newArrivals.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
         </div>
       </section>
     </div>
