@@ -174,3 +174,58 @@ body {
     display: none !important;
   }
 }
+
+@keyframes nozzlePress {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  20%, 36% {
+    transform: translateY(3px);
+  }
+  52% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes mistParticle {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.25);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--mx, 48px), var(--my, -36px)) scale(var(--ms, 1.5));
+  }
+}
+
+@keyframes mistPlume {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.35);
+  }
+  25% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(42px, -18px) scale(2.1);
+  }
+}
+
+.animate-nozzle-press {
+  animation: nozzlePress 1.6s ease-in-out infinite;
+}
+
+.animate-mist-particle {
+  animation: mistParticle 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-mist-plume {
+  animation: mistPlume 1.6s ease-out infinite;
+}

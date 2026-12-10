@@ -33,16 +33,26 @@ export default function ProductDetailPage({
 
   const product = products.find((p) => p.slug === slug) ?? products[0];
   const galleryImages =
-    product.images.length > 0 ? product.images : ["/images/prod-oud-elixir.jpg"];
+    product && product.images.length > 0
+      ? product.images
+      : ["/images/prod-oud-elixir.webp"];
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(
-    product.variants[0]?.id ?? ""
+    product?.variants[0]?.id ?? ""
   );
   const [qty, setQty] = useState(1);
   const [pincode, setPincode] = useState("");
   const [pincodeStatus, setPincodeStatus] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  if (!product) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16 text-center text-xs uppercase tracking-widest text-[#8C705F]">
+        Loading fragrance details...
+      </div>
+    );
+  }
 
   const selectedVariant =
     product.variants.find((v) => v.id === selectedVariantId) ??

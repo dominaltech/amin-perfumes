@@ -185,7 +185,7 @@ export function serializeOrderRow(o: Record<string, unknown>) {
         productName: it.productName,
         brand: variant?.product?.brand ?? "AMIN",
         image:
-          variant?.product?.images?.[0] ?? "/images/prod-oud-elixir.jpg",
+          variant?.product?.images?.[0] ?? "/images/prod-oud-elixir.webp",
         mlSize: it.mlSize,
         sku: it.sku,
         qty: it.qty,

@@ -260,7 +260,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           productName: product.name,
           brand: product.brand,
           slug: product.slug,
-          image: product.images[0] ?? "/images/prod-oud-elixir.jpg",
+          image: product.images[0] ?? "/images/prod-oud-elixir.webp",
           mlSize: variant.mlSize,
           sku: variant.sku,
           price: variant.price,
