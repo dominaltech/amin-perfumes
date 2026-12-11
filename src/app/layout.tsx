@@ -6,6 +6,9 @@ export const metadata: Metadata = {
   title: "AMIN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
   description:
     "Discover AMIN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
+  verification: {
+    google: "v3NRMWieTCSOecmAo0-yeIAbNt5IFZQnh3umOMWEXNA",
+  },
 };
 
 export default function RootLayout({
