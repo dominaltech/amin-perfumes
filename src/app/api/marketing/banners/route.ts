@@ -18,7 +18,11 @@ export async function GET() {
     if (error) {
       return NextResponse.json({ message: error.message }, { status: 500 });
     }
-    return NextResponse.json(data ?? []);
+    return NextResponse.json(data ?? [], {
+      headers: {
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+      },
+    });
   } catch (err) {
     return NextResponse.json(
       { message: err instanceof Error ? err.message : "Failed to load banners" },

@@ -15,6 +15,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import { AminBrandLogo } from "@/components/store/AminBrandLogo";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { formatINR } from "@/lib/format";
 
@@ -246,40 +247,24 @@ export function StoreHeader() {
               <Search className="h-[19px] w-[19px] stroke-[1.7]" />
             </button>
 
-            <Link href="/" className="hidden lg:flex flex-col items-start ml-1">
-              <span
-                className={`font-serif text-[28px] font-semibold tracking-[0.26em] leading-none transition-colors ${
+            <Link href="/" className="hidden lg:flex items-center ml-1">
+              <AminBrandLogo
+                variant="compact"
+                className={`h-12 w-auto transition-colors ${
                   transparentMode ? "text-white" : "text-[#654D3E]"
                 }`}
-              >
-                AMIN
-              </span>
-              <span
-                className={`mt-1 text-[8px] font-semibold uppercase tracking-[0.4em] ${
-                  transparentMode ? "text-[#EFE9E3]" : "text-[#8C705F]"
-                }`}
-              >
-                Perfumes
-              </span>
+              />
             </Link>
           </div>
 
-          {/* Mobile Centered Brand Wordmark */}
-          <Link href="/" className="flex flex-col items-center lg:hidden">
-            <span
-              className={`font-serif text-xl font-semibold tracking-[0.26em] leading-none transition-colors ${
+          {/* Mobile Centered Brand Logo */}
+          <Link href="/" className="flex items-center lg:hidden">
+            <AminBrandLogo
+              variant="compact"
+              className={`h-10 w-auto transition-colors ${
                 transparentMode ? "text-white" : "text-[#654D3E]"
               }`}
-            >
-              AMIN
-            </span>
-            <span
-              className={`mt-0.5 text-[7px] font-semibold uppercase tracking-[0.38em] ${
-                transparentMode ? "text-[#EFE9E3]" : "text-[#8C705F]"
-              }`}
-            >
-              Perfumes
-            </span>
+            />
           </Link>
 
           {/* Desktop Navigation */}
@@ -422,10 +407,11 @@ export function StoreHeader() {
           <div className="animate-slide-left relative flex w-[88vw] max-w-sm flex-col bg-white/95 backdrop-blur-xl shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E6DDD5] bg-[#F8F5F2] px-5 py-4">
               <div>
-                <span className="font-serif text-xl font-semibold tracking-[0.26em] text-[#654D3E]">
-                  AMIN
-                </span>
-                <p className="text-[8px] font-semibold uppercase tracking-[0.34em] text-[#8C705F]">
+                <AminBrandLogo
+                  variant="compact"
+                  className="h-10 w-auto text-[#654D3E]"
+                />
+                <p className="mt-1 text-[8px] font-semibold uppercase tracking-[0.34em] text-[#8C705F]">
                   Explore Categories
                 </p>
               </div>

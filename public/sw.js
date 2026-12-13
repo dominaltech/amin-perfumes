@@ -1,8 +1,13 @@
-const MEDIA_CACHE = "amin-store-media-v1";
+const MEDIA_CACHE = "amin-store-media-v2";
 
 function isCacheableMedia(url) {
   if (url.origin === self.location.origin && url.pathname.startsWith("/images/")) {
     return true;
+  }
+  if (url.hostname === "cdn.aminperfumes.in" || url.hostname.endsWith(".workers.dev")) {
+    if (url.pathname.startsWith("/amin-media/")) {
+      return true;
+    }
   }
   if (
     url.hostname.endsWith(".supabase.co") &&
@@ -46,4 +51,3 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
-

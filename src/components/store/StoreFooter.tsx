@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { AminBrandLogo } from "@/components/store/AminBrandLogo";
 import { useAppState } from "@/components/providers/AppStateProvider";
 
 export function StoreFooter() {
@@ -21,10 +22,11 @@ export function StoreFooter() {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand + Inline Newsletter */}
           <div className="sm:col-span-2 lg:col-span-1">
-            <span className="font-serif text-2xl font-semibold tracking-[0.26em] text-white">
-              AMIN
-            </span>
-            <p className="mt-1 text-[11px] text-neutral-400">
+            <AminBrandLogo
+              variant="full"
+              className="h-16 w-auto text-white"
+            />
+            <p className="mt-2 text-[11px] text-neutral-400">
               Pure Oud, Concentrated Attars &amp; Fine EDPs.
             </p>
             <form onSubmit={handleSubscribe} className="mt-4 flex">
