@@ -247,24 +247,38 @@ export function StoreHeader() {
               <Search className="h-[19px] w-[19px] stroke-[1.7]" />
             </button>
 
-            <Link href="/" className="hidden lg:flex items-center ml-1">
+            <Link href="/" className="hidden lg:flex items-center gap-2 ml-1 shrink-0">
               <AminBrandLogo
-                variant="compact"
-                className={`h-12 w-auto transition-colors ${
+                variant="mark"
+                className={`h-7 w-auto shrink-0 transition-colors ${
                   transparentMode ? "text-white" : "text-[#654D3E]"
                 }`}
               />
+              <span
+                className={`font-serif text-xl font-semibold tracking-[0.24em] leading-none transition-colors ${
+                  transparentMode ? "text-white" : "text-[#654D3E]"
+                }`}
+              >
+                AMIN
+              </span>
             </Link>
           </div>
 
           {/* Mobile Centered Brand Logo */}
-          <Link href="/" className="flex items-center lg:hidden">
+          <Link href="/" className="flex items-center gap-1.5 shrink-0 lg:hidden">
             <AminBrandLogo
-              variant="compact"
-              className={`h-10 w-auto transition-colors ${
+              variant="mark"
+              className={`h-6 w-auto shrink-0 transition-colors ${
                 transparentMode ? "text-white" : "text-[#654D3E]"
               }`}
             />
+            <span
+              className={`font-serif text-lg font-semibold tracking-[0.22em] leading-none transition-colors ${
+                transparentMode ? "text-white" : "text-[#654D3E]"
+              }`}
+            >
+              AMIN
+            </span>
           </Link>
 
           {/* Desktop Navigation */}
@@ -406,14 +420,14 @@ export function StoreHeader() {
         <div className="fixed inset-0 z-50 flex">
           <div className="animate-slide-left relative flex w-[88vw] max-w-sm flex-col bg-white/95 backdrop-blur-xl shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#E6DDD5] bg-[#F8F5F2] px-5 py-4">
-              <div>
+              <div className="flex items-center gap-2">
                 <AminBrandLogo
-                  variant="compact"
-                  className="h-10 w-auto text-[#654D3E]"
+                  variant="mark"
+                  className="h-7 w-auto shrink-0 text-[#654D3E]"
                 />
-                <p className="mt-1 text-[8px] font-semibold uppercase tracking-[0.34em] text-[#8C705F]">
-                  Explore Categories
-                </p>
+                <span className="font-serif text-xl font-semibold tracking-[0.22em] text-[#654D3E]">
+                  AMIN
+                </span>
               </div>
               <button
                 type="button"
