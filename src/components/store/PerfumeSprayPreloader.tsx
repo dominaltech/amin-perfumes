@@ -40,6 +40,15 @@ export function PerfumeSprayPreloader() {
   );
 
   useEffect(() => {
+    if (
+      typeof navigator !== "undefined" &&
+      /googlebot|bingbot|slurp|duckduckbot|baiduspider|yandexbot|crawler|spider|headless/i.test(
+        navigator.userAgent
+      )
+    ) {
+      setVisible(false);
+      return;
+    }
     let active = true;
     const startTime = Date.now();
 

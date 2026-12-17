@@ -3,9 +3,25 @@ import "./globals.css";
 import { AppStateProvider } from "@/components/providers/AppStateProvider";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://aminperfumes.in"),
   title: "AMIN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
   description:
     "Discover AMIN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    type: "website",
+    url: "https://aminperfumes.in/",
+    siteName: "AMIN Perfumes",
+    title: "AMIN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
+    description:
+      "Discover AMIN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
+  },
   verification: {
     google: "v3NRMWieTCSOecmAo0-yeIAbNt5IFZQnh3umOMWEXNA",
   },
