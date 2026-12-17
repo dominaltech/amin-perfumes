@@ -2,12 +2,14 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Check, Heart, Sparkles, Star } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatINR } from "@/lib/format";
 import { useAppState } from "@/components/providers/AppStateProvider";
 
 export function ProductCard({ product }: { product: Product }) {
+  const router = useRouter();
   const { addToCart, wishlistIds, toggleWishlist } = useAppState();
   const [selectedVariantId, setSelectedVariantId] = useState(
     product.variants[0]?.id ?? ""
@@ -31,9 +33,9 @@ export function ProductCard({ product }: { product: Product }) {
       : 0;
 
   const handleAdd = () => {
-    addToCart(product, selectedVariant.id, 1);
+    addToCart(product, selectedVariant.id, 1, false);
     setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1200);
+    router.push("/cart");
   };
 
   return (

@@ -52,7 +52,7 @@ export default function CustomerOrdersPage() {
               Sign in to view your Order History
             </p>
             <p className="mt-1 text-xs text-neutral-500">
-              Use your registered mobile number &amp; Date of Birth or create a
+              Use your mobile number (Unique ID) and 6-digit password or create a
               new account.
             </p>
             <Link

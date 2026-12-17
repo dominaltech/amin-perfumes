@@ -1,6 +1,5 @@
-import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthCustomerId, issueCustomerTokens } from "@/lib/server/auth";
+import { getAuthCustomerId } from "@/lib/server/auth";
 import { getCashfreeCredentials } from "@/lib/server/cashfree";
 import {
   computeOrderQuote,
@@ -12,13 +11,24 @@ import { notifyAdminPaymentEvent } from "@/lib/server/web-push";
 
 export async function POST(req: NextRequest) {
   try {
+    const customerId = getAuthCustomerId(req);
+    if (!customerId) {
+      return NextResponse.json(
+        {
+          message:
+            "Please create an account or sign in before placing an order.",
+        },
+        { status: 401 }
+      );
+    }
+
     const cf = getCashfreeCredentials();
     if (!cf.configured) {
       return NextResponse.json(
         {
           message: cf.isTestKey
-            ? "Cashfree sandbox/test keys are disabled. Add Production CASHFREE_APP_ID and CASHFREE_SECRET_KEY in Cloudflare environment variables."
-            : "Cashfree Production is not configured yet. Add CASHFREE_APP_ID and CASHFREE_SECRET_KEY in Cloudflare environment variables.",
+            ? "Payment gateway sandbox keys are disabled. Configure Production credentials."
+            : "Payment gateway is not configured yet.",
         },
         { status: 503 }
       );
@@ -27,7 +37,6 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as {
       customerName: string;
       customerPhone: string;
-      dob?: string;
       couponCode?: string;
       address: {
         id?: string;
@@ -52,66 +61,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const cleanPin = (body.address?.pincode ?? "").replace(/\D/g, "");
     if (
       !body.address?.line1?.trim() ||
       !body.address?.city?.trim() ||
-      !body.address?.pincode?.trim()
+      !body.address?.state?.trim() ||
+      !/^\d{6}$/.test(cleanPin)
     ) {
       return NextResponse.json(
-        { message: "Complete shipping address is required" },
+        {
+          message:
+            "Complete shipping address, city, state, and 6-digit pincode are compulsory.",
+        },
         { status: 400 }
       );
     }
 
     const quote = await computeOrderQuote(body.items ?? [], body.couponCode);
     const sb = getSupabaseAdmin();
-
-    let customerId = getAuthCustomerId(req);
-    let issuedTokens: { accessToken: string; refreshToken: string } | null = null;
-
-    if (!customerId) {
-      const { data: existingCust } = await sb
-        .from("Customer")
-        .select("*")
-        .eq("phone", cleanPhone)
-        .maybeSingle();
-
-      if (existingCust) {
-        customerId = existingCust.id;
-        if (!existingCust.dobHash && body.dob) {
-          const dobHash = await bcrypt.hash(body.dob, 10);
-          await sb
-            .from("Customer")
-            .update({ dobHash, name: body.customerName.trim() })
-            .eq("id", existingCust.id);
-        }
-      } else {
-        const dobHash = body.dob ? await bcrypt.hash(body.dob, 10) : null;
-        const { data: createdCust, error: custErr } = await sb
-          .from("Customer")
-          .insert({
-            name: body.customerName.trim(),
-            phone: cleanPhone,
-            dobHash,
-          })
-          .select("id")
-          .single();
-
-        if (custErr || !createdCust) {
-          throw new Error(custErr?.message || "Failed to create customer profile");
-        }
-        customerId = createdCust.id;
-      }
-
-      if (!customerId) {
-        throw new Error("Could not resolve customer profile");
-      }
-      issuedTokens = issueCustomerTokens(customerId);
-    }
-
-    if (!customerId) {
-      throw new Error("Customer identity required");
-    }
     const finalCustomerId = customerId;
 
     // Save delivery address cleanly to Address book if not already present
@@ -246,7 +213,6 @@ export async function POST(req: NextRequest) {
       paymentSessionId: cfData.payment_session_id,
       mode: cf.mode,
       amountPaise: quote.totalPaise,
-      ...(issuedTokens ?? {}),
     });
   } catch (err) {
     return NextResponse.json(

@@ -130,12 +130,22 @@ export function StoreHeader() {
   const transparentMode = isHome && !scrolled;
 
   useEffect(() => {
+    let rafId = 0;
     const onScroll = () => {
-      setScrolled(window.scrollY > 24);
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const y = window.scrollY;
+        // Hysteresis prevents rapid toggling / shivering around a single threshold
+        setScrolled((prev) => (prev ? y > 8 : y > 40));
+      });
     };
-    onScroll();
+    setScrolled(window.scrollY > 40);
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {
@@ -180,14 +190,16 @@ export function StoreHeader() {
     <header
       className={`${
         isHome ? "fixed top-0 left-0 right-0" : "sticky top-0"
-      } z-40 w-full transition-all duration-300`}
+      } z-40 w-full transform-gpu`}
     >
-      {/* Announcement Strip — collapses smoothly on scroll */}
+      {/* Announcement Strip — keeps constant height on sticky pages so scroll never shivers */}
       <div
-        className={`overflow-hidden bg-white text-[11px] text-[#654D3E] transition-all duration-300 ${
-          scrolled
-            ? "max-h-0 border-b-0 py-0 opacity-0"
-            : "max-h-10 border-b border-neutral-100 px-4 py-1.5 opacity-100"
+        className={`overflow-hidden bg-white text-[11px] text-[#654D3E] ${
+          isHome
+            ? scrolled
+              ? "h-0 border-b-0 py-0 opacity-0 transition-opacity duration-200"
+              : "border-b border-neutral-100 px-4 py-1.5 opacity-100 transition-opacity duration-200"
+            : "border-b border-neutral-100 px-4 py-1.5 opacity-100"
         }`}
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
@@ -214,10 +226,10 @@ export function StoreHeader() {
 
       {/* Main Nav Bar — Transparent Directly On Pics at top, Frosted Glassmorphism on Scroll */}
       <div
-        className={`transition-all duration-300 ${
+        className={`transition-colors duration-200 ${
           transparentMode
             ? "bg-transparent text-white border-b border-transparent"
-            : "bg-white/75 backdrop-blur-xl backdrop-saturate-150 text-[#654D3E] border-b border-black/8 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
+            : "bg-white/90 backdrop-blur-md text-[#654D3E] border-b border-black/8 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
         }`}
       >
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:h-[68px] lg:px-8">
@@ -639,6 +651,7 @@ export function StoreHeader() {
                             onClick={() => {
                               addToCart(p, v.id, 1);
                               setSearchOpen(false);
+                              router.push("/cart");
                             }}
                             className="btn-ajmal-dark mt-2 py-2 text-[10px]"
                           >

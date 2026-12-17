@@ -48,7 +48,7 @@ function OrderSuccessContent() {
         setFailedMessage(
           err instanceof Error
             ? err.message
-            : "Could not verify Cashfree payment status."
+            : "Could not verify payment status."
         );
       })
       .finally(() => setVerifying(false));
@@ -63,7 +63,7 @@ function OrderSuccessContent() {
             Confirming Payment...
           </h1>
           <p className="mt-2 text-xs text-neutral-500">
-            Verifying Cashfree payment confirmation and reserving your fragrances.
+            Verifying your payment confirmation and reserving your fragrances.
           </p>
         </div>
       </div>
@@ -94,7 +94,7 @@ function OrderSuccessContent() {
               href="/checkout"
               className="inline-flex items-center gap-2 bg-[#141414] px-7 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-white hover:bg-[#B88933]"
             >
-              <RefreshCw className="h-4 w-4" /> Retry Cashfree Payment
+              <RefreshCw className="h-4 w-4" /> Retry Payment
             </Link>
             <Link
               href="/cart"
@@ -133,7 +133,7 @@ function OrderSuccessContent() {
         {order && (
           <div className="mt-7 border border-[#E8E2D7] bg-[#FAF8F4] p-5 text-left text-xs space-y-2.5">
             <div className="flex justify-between">
-              <span className="text-neutral-500">Cashfree Reference</span>
+              <span className="text-neutral-500">Payment Reference</span>
               <span className="font-mono font-semibold">
                 {order.razorpayPaymentId || order.razorpayOrderId}
               </span>

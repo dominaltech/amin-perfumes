@@ -2,11 +2,13 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { formatINR } from "@/lib/format";
 
 export default function CartPage() {
+  const router = useRouter();
   const {
     cart,
     cartSubtotal,
@@ -16,6 +18,8 @@ export default function CartPage() {
     appliedCoupon,
     applyCouponCode,
     clearCoupon,
+    activeCustomer,
+    setAccountPromptOpen,
   } = useAppState();
 
   const [couponCode, setCouponCode] = useState("");
@@ -205,16 +209,23 @@ export default function CartPage() {
                 </div>
               </div>
 
-              <Link
-                href="/checkout"
+              <button
+                type="button"
+                onClick={() => {
+                  if (!activeCustomer) {
+                    setAccountPromptOpen(true);
+                    return;
+                  }
+                  router.push("/checkout");
+                }}
                 className="btn-ajmal-dark mt-6 w-full py-4"
               >
-                Proceed to Checkout <ArrowRight className="h-4 w-4" />
-              </Link>
+                Buy Now &amp; Checkout <ArrowRight className="h-4 w-4" />
+              </button>
 
               <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-neutral-500">
                 <ShieldCheck className="h-4 w-4 text-[#B88933]" />
-                Stock reserved on order confirmation • Cashfree Protected
+                Stock reserved on order confirmation • 100% Secure Payment
               </p>
             </aside>
           </div>

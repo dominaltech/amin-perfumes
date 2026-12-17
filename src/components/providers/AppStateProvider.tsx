@@ -68,7 +68,14 @@ interface AppStateContextValue {
   cartSubtotal: number;
   cartDrawerOpen: boolean;
   setCartDrawerOpen: (open: boolean) => void;
-  addToCart: (product: Product, variantId: string, qty?: number) => void;
+  accountPromptOpen: boolean;
+  setAccountPromptOpen: (open: boolean) => void;
+  addToCart: (
+    product: Product,
+    variantId: string,
+    qty?: number,
+    openDrawer?: boolean
+  ) => void;
   updateCartQty: (variantId: string, qty: number) => void;
   removeFromCart: (variantId: string) => void;
   clearCart: () => void;
@@ -84,12 +91,12 @@ interface AppStateContextValue {
   activeCustomer: Customer | null;
   loginCustomer: (
     phone: string,
-    dob: string
+    password: string
   ) => Promise<{ ok: boolean; error?: string }>;
   registerCustomerQuick: (
     name: string,
     phone: string,
-    dob: string
+    password: string
   ) => Promise<Customer>;
   logoutCustomer: () => void;
   addCustomerAddress: (addr: Omit<Address, "id">) => Promise<void>;
@@ -99,7 +106,6 @@ interface AppStateContextValue {
   createCashfreeSession: (params: {
     customerName: string;
     customerPhone: string;
-    dob?: string;
     address: Address;
   }) => Promise<{
     orderId: string;
@@ -129,15 +135,6 @@ interface AppStateContextValue {
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
-function normalizeDob(dobInput: string): string {
-  // Convert YYYY-MM-DD (HTML <input type="date">) to DD/MM/YYYY if needed
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dobInput)) {
-    const [yyyy, mm, dd] = dobInput.split("-");
-    return `${dd}/${mm}/${yyyy}`;
-  }
-  return dobInput;
-}
-
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
@@ -150,6 +147,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [accountPromptOpen, setAccountPromptOpen] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<Coupon | null>(null);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -243,7 +241,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [cart]
   );
 
-  const addToCart = (product: Product, variantId: string, qty = 1) => {
+  const addToCart = (
+    product: Product,
+    variantId: string,
+    qty = 1,
+    openDrawer = false
+  ) => {
     const variant = product.variants.find((v) => v.id === variantId);
     if (!variant || variant.stock <= 0) {
       showToast("This bottle size is currently out of stock.");
@@ -279,7 +282,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         },
       ];
     });
-    setCartDrawerOpen(true);
+    if (openDrawer) {
+      setCartDrawerOpen(true);
+    }
     showToast(`Added ${product.name} (${variant.mlSize}) to cart`);
   };
 
@@ -340,7 +345,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const loginCustomer = async (phone: string, dob: string) => {
+  const loginCustomer = async (phone: string, password: string) => {
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
     try {
       const res = await storeFetch<{
@@ -352,7 +357,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           method: "POST",
           body: JSON.stringify({
             phone: cleanPhone,
-            dob: normalizeDob(dob),
+            password: password.trim(),
           }),
         },
         false
@@ -372,7 +377,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const registerCustomerQuick = async (
     name: string,
     phone: string,
-    dob: string
+    password: string
   ): Promise<Customer> => {
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
     const res = await storeFetch<{
@@ -386,13 +391,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({
           name: name.trim(),
           phone: cleanPhone,
-          dob: normalizeDob(dob),
+          password: password.trim(),
         }),
       },
       false
     );
     saveStoreTokens(res.accessToken, res.refreshToken);
     await loadCustomerSession();
+    showToast("Account created successfully!");
     return res.user;
   };
 
@@ -431,7 +437,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const createCashfreeSession: AppStateContextValue["createCashfreeSession"] = async ({
     customerName,
     customerPhone,
-    dob,
     address,
   }) => {
     const cleanPhone = customerPhone.replace(/\D/g, "").slice(-10);
@@ -448,7 +453,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({
         customerName: customerName.trim(),
         customerPhone: cleanPhone,
-        dob: dob ? normalizeDob(dob) : undefined,
         couponCode: appliedCoupon?.code,
         address: {
           id: address.id,
@@ -539,6 +543,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         cartSubtotal,
         cartDrawerOpen,
         setCartDrawerOpen,
+        accountPromptOpen,
+        setAccountPromptOpen,
         addToCart,
         updateCartQty,
         removeFromCart,

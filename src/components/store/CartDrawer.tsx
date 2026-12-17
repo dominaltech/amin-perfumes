@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Tag, Trash2, Truck, X } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { formatINR } from "@/lib/format";
 
 export function CartDrawer() {
+  const router = useRouter();
   const {
     cart,
     cartCount,
@@ -19,6 +21,8 @@ export function CartDrawer() {
     appliedCoupon,
     applyCouponCode,
     clearCoupon,
+    activeCustomer,
+    setAccountPromptOpen,
   } = useAppState();
 
   const [couponInput, setCouponInput] = useState("");
@@ -258,13 +262,20 @@ export function CartDrawer() {
               >
                 View Cart
               </Link>
-              <Link
-                href="/checkout"
-                onClick={() => setCartDrawerOpen(false)}
+              <button
+                type="button"
+                onClick={() => {
+                  setCartDrawerOpen(false);
+                  if (!activeCustomer) {
+                    setAccountPromptOpen(true);
+                    return;
+                  }
+                  router.push("/checkout");
+                }}
                 className="btn-ajmal-dark py-3"
               >
                 Checkout
-              </Link>
+              </button>
             </div>
           </div>
         )}

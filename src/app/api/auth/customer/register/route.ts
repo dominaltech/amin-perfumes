@@ -5,15 +5,24 @@ import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, phone, dob } = (await req.json()) as {
+    const { name, phone, password } = (await req.json()) as {
       name?: string;
       phone?: string;
-      dob?: string;
+      password?: string;
     };
     const cleanPhone = (phone ?? "").replace(/\D/g, "").slice(-10);
-    if (!name?.trim() || !/^[6-9]\d{9}$/.test(cleanPhone) || !/^\d{2}\/\d{2}\/\d{4}$/.test(dob ?? "")) {
+    const cleanPassword = (password ?? "").trim();
+
+    if (
+      !name?.trim() ||
+      !/^[6-9]\d{9}$/.test(cleanPhone) ||
+      !/^\d{6}$/.test(cleanPassword)
+    ) {
       return NextResponse.json(
-        { message: "Name, 10-digit phone, and DOB (DD/MM/YYYY) are required" },
+        {
+          message:
+            "Full name, 10-digit mobile number, and a 6-digit numeric password are required",
+        },
         { status: 400 }
       );
     }
@@ -27,22 +36,29 @@ export async function POST(req: NextRequest) {
 
     if (existing && existing.dobHash) {
       return NextResponse.json(
-        { message: "An account with this mobile number already exists. Please sign in." },
+        {
+          message:
+            "An account with this mobile number already exists. Please sign in.",
+        },
         { status: 409 }
       );
     }
 
-    const dobHash = await bcrypt.hash(dob!, 10);
+    const passwordHash = await bcrypt.hash(cleanPassword, 10);
     const { data: saved, error } = existing
       ? await sb
           .from("Customer")
-          .update({ name: name.trim(), dobHash, updatedAt: new Date().toISOString() })
+          .update({
+            name: name.trim(),
+            dobHash: passwordHash,
+            updatedAt: new Date().toISOString(),
+          })
           .eq("id", existing.id)
           .select("*, addresses:Address(*)")
           .single()
       : await sb
           .from("Customer")
-          .insert({ name: name.trim(), phone: cleanPhone, dobHash })
+          .insert({ name: name.trim(), phone: cleanPhone, dobHash: passwordHash })
           .select("*, addresses:Address(*)")
           .single();
 
@@ -71,4 +87,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

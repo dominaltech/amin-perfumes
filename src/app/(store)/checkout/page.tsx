@@ -59,7 +59,6 @@ export default function CheckoutPage() {
 
   const [name, setName] = useState(activeCustomer?.name ?? "");
   const [phone, setPhone] = useState(activeCustomer?.phone ?? "");
-  const [dob, setDob] = useState("");
 
   const existingAddresses = activeCustomer?.addresses ?? [];
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
@@ -104,28 +103,22 @@ export default function CheckoutPage() {
       : settings.deliveryCharge;
   const total = Math.max(0, cartSubtotal - discount + delivery);
 
-  const handleStartCashfreePayment = async (e: React.FormEvent) => {
+  const handleStartPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     setPaymentError(null);
+    if (!activeCustomer) {
+      showToast("Please create an account or sign in first.");
+      router.push("/profile?mode=register&next=/checkout");
+      return;
+    }
     if (!name.trim() || phone.replace(/\D/g, "").length < 10) {
       showToast("Please enter customer name and 10-digit mobile number.");
       return;
     }
-    if (!activeCustomer && !dob) {
-      showToast("Please choose Date of Birth to create your customer account.");
-      return;
-    }
-    if (
-      selectedAddressId === "new" &&
-      (!line1.trim() || !city.trim() || !pincode.trim())
-    ) {
-      showToast("Please complete your delivery address.");
-      return;
-    }
 
-    const chosenAddress: Address =
+    const chosenAddress: Address | undefined =
       selectedAddressId !== "new"
-        ? existingAddresses.find((a) => a.id === selectedAddressId)!
+        ? existingAddresses.find((a) => a.id === selectedAddressId)
         : {
             id: `addr-${Date.now()}`,
             label: "Home",
@@ -135,21 +128,33 @@ export default function CheckoutPage() {
             line2: line2.trim() || undefined,
             city: city.trim(),
             state: stateName.trim(),
-            pincode: pincode.trim(),
+            pincode: pincode.replace(/\D/g, "").slice(0, 6),
             isDefault: true,
           };
+
+    if (
+      !chosenAddress ||
+      !chosenAddress.line1?.trim() ||
+      !chosenAddress.city?.trim() ||
+      !chosenAddress.state?.trim() ||
+      !/^\d{6}$/.test((chosenAddress.pincode ?? "").trim())
+    ) {
+      showToast(
+        "Shipping address, city, state, and 6-digit pincode are compulsory."
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
       const loaded = await loadCashfreeScript();
       if (!loaded || !window.Cashfree) {
-        throw new Error("Could not load Cashfree Checkout SDK.");
+        throw new Error("Could not load payment gateway. Please try again.");
       }
 
       const session = await createCashfreeSession({
         customerName: name.trim(),
         customerPhone: phone.trim(),
-        dob,
         address: chosenAddress,
       });
 
@@ -205,7 +210,7 @@ export default function CheckoutPage() {
       const msg =
         err instanceof Error
           ? err.message
-          : "Could not start Cashfree checkout";
+          : "Could not start payment checkout";
       setPaymentError(msg);
       showToast(msg);
     }
@@ -228,6 +233,41 @@ export default function CheckoutPage() {
     );
   }
 
+  if (!activeCustomer) {
+    return (
+      <div className="bg-[#FAF8F4] min-h-[70vh] py-16 px-4">
+        <div className="mx-auto max-w-lg border border-[#E8E2D7] bg-white p-8 sm:p-10 text-center shadow-sm">
+          <Lock className="mx-auto h-10 w-10 text-[#B88933]" />
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#B88933]">
+            Account Required
+          </p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold text-[#141414]">
+            Create an Account to Place Your Order
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-neutral-600">
+            For order tracking &amp; delivery security, please create your account
+            with your 10-digit mobile number and a 6-digit password before
+            completing checkout.
+          </p>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
+            <Link
+              href="/profile?mode=register&next=/checkout"
+              className="btn-ajmal-dark px-7 py-3.5"
+            >
+              Create Account
+            </Link>
+            <Link
+              href="/login?next=/checkout"
+              className="btn-ajmal-outline px-7 py-3.5"
+            >
+              Sign In
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-[#FAF8F4] min-h-screen py-10">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
@@ -237,7 +277,7 @@ export default function CheckoutPage() {
               Express Checkout
             </p>
             <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-semibold">
-              Delivery &amp; Cashfree Payment
+              Delivery &amp; Payment
             </h1>
           </div>
           <div className="hidden sm:flex items-center gap-2 text-xs text-neutral-600">
@@ -258,23 +298,17 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        <form onSubmit={handleStartCashfreePayment} className="grid gap-8 lg:grid-cols-[1fr_400px]">
+        <form onSubmit={handleStartPayment} className="grid gap-8 lg:grid-cols-[1fr_400px]">
           <div className="space-y-6">
-            {/* Step 1: Customer Identity (Phone + DOB auth model) */}
+            {/* Step 1: Verified Customer Account */}
             <section className="border border-[#E8E2D7] bg-white p-6">
               <div className="flex items-center justify-between">
                 <h2 className="font-serif text-2xl font-semibold">
                   1. Customer Identity
                 </h2>
-                {activeCustomer ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Signed in
-                  </span>
-                ) : (
-                  <Link href="/login" className="text-xs font-semibold text-[#B88933] underline">
-                    Returning customer? Sign in
-                  </Link>
-                )}
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Signed in
+                </span>
               </div>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -298,29 +332,15 @@ export default function CheckoutPage() {
                   <input
                     type="tel"
                     required
+                    maxLength={10}
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) =>
+                      setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+                    }
                     placeholder="10-digit mobile number"
                     className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
                   />
                 </div>
-                {!activeCustomer && (
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                      Date of Birth (DD/MM/YYYY — serves as your secure login PIN) *
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={dob}
-                      onChange={(e) => setDob(e.target.value)}
-                      className="mt-1.5 w-full sm:w-64 border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
-                    />
-                    <p className="mt-1 text-[11px] text-neutral-500">
-                      First-time checkout automatically creates your account using your phone &amp; hashed DOB.
-                    </p>
-                  </div>
-                )}
               </div>
             </section>
 
@@ -383,6 +403,7 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       type="text"
+                      required
                       value={line1}
                       onChange={(e) => setLine1(e.target.value)}
                       placeholder="House no, Building, Street"
@@ -407,6 +428,7 @@ export default function CheckoutPage() {
                     </label>
                     <input
                       type="text"
+                      required
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
                       placeholder="Mumbai"
@@ -420,6 +442,7 @@ export default function CheckoutPage() {
                       </label>
                       <input
                         type="text"
+                        required
                         value={stateName}
                         onChange={(e) => setStateName(e.target.value)}
                         className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
@@ -431,9 +454,15 @@ export default function CheckoutPage() {
                       </label>
                       <input
                         type="text"
+                        inputMode="numeric"
+                        required
+                        minLength={6}
                         maxLength={6}
+                        pattern="\d{6}"
                         value={pincode}
-                        onChange={(e) => setPincode(e.target.value)}
+                        onChange={(e) =>
+                          setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                        }
                         placeholder="400001"
                         className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
                       />
@@ -506,13 +535,13 @@ export default function CheckoutPage() {
             >
               <CreditCard className="h-4 w-4" />
               {submitting
-                ? "Opening Cashfree Checkout..."
-                : `Pay ${formatINR(total)} via Cashfree`}
+                ? "Opening Secure Checkout..."
+                : `Pay ${formatINR(total)} Now`}
             </button>
 
             <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-neutral-500">
               <ShieldCheck className="h-4 w-4 text-[#B88933]" />
-              Cashfree Secure Gateway • UPI, Cards &amp; Netbanking
+              Secure Online Payment • UPI, Cards &amp; Netbanking
             </p>
           </aside>
         </form>

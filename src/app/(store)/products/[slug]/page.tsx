@@ -29,7 +29,14 @@ export default function ProductDetailPage({
 }) {
   const { slug } = use(params);
   const router = useRouter();
-  const { products, addToCart, wishlistIds, toggleWishlist } = useAppState();
+  const {
+    products,
+    addToCart,
+    activeCustomer,
+    setAccountPromptOpen,
+    wishlistIds,
+    toggleWishlist,
+  } = useAppState();
 
   const product = products.find((p) => p.slug === slug) ?? products[0];
   const galleryImages = product?.images?.filter(Boolean) ?? [];
@@ -351,7 +358,10 @@ export default function ProductDetailPage({
               <button
                 type="button"
                 disabled={outOfStock}
-                onClick={() => addToCart(product, selectedVariant.id, qty)}
+                onClick={() => {
+                  addToCart(product, selectedVariant.id, qty, false);
+                  router.push("/cart");
+                }}
                 className="btn-ajmal-dark flex-1 px-6 py-4 disabled:bg-neutral-300 disabled:border-neutral-300"
               >
                 <ShoppingBag className="h-4 w-4" />
@@ -362,7 +372,11 @@ export default function ProductDetailPage({
                 type="button"
                 disabled={outOfStock}
                 onClick={() => {
-                  addToCart(product, selectedVariant.id, qty);
+                  addToCart(product, selectedVariant.id, qty, false);
+                  if (!activeCustomer) {
+                    setAccountPromptOpen(true);
+                    return;
+                  }
                   router.push("/checkout");
                 }}
                 className="btn-ajmal-outline px-6 py-4 disabled:opacity-40"

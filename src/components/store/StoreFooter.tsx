@@ -89,7 +89,7 @@ export function StoreFooter() {
               </li>
               <li>
                 <Link href="/login" className="hover:text-white">
-                  Sign In (Phone + DOB)
+                  Sign In / Create Account
                 </Link>
               </li>
               <li>
@@ -117,7 +117,7 @@ export function StoreFooter() {
           <p>
             © {new Date().getFullYear()} {settings.shopName} • GSTIN {settings.gstin}
           </p>
-          <p>Cashfree Verified • UPI, Cards &amp; Netbanking</p>
+          <p>Verified Secure Payment • UPI, Cards &amp; Netbanking</p>
         </div>
       </div>
     </footer>

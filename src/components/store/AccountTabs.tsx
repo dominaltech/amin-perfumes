@@ -24,7 +24,7 @@ export function AccountTabs({
           </h1>
           {activeCustomer && (
             <p className="mt-1 text-xs text-neutral-500">
-              +91 {activeCustomer.phone} • DOB Authentication Enabled
+              +91 {activeCustomer.phone} • 6-Digit Password Protected
             </p>
           )}
         </div>

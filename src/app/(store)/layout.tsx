@@ -3,6 +3,7 @@ import { StoreHeader } from "@/components/store/StoreHeader";
 import { CartDrawer } from "@/components/store/CartDrawer";
 import { StoreFooter } from "@/components/store/StoreFooter";
 import { PerfumeSprayPreloader } from "@/components/store/PerfumeSprayPreloader";
+import { AccountRequiredModal } from "@/components/store/AccountRequiredModal";
 
 export default function StoreLayout({
   children,
@@ -14,6 +15,7 @@ export default function StoreLayout({
       <PerfumeSprayPreloader />
       <StoreHeader />
       <CartDrawer />
+      <AccountRequiredModal />
       <main className="flex-1">{children}</main>
       <StoreFooter />
     </div>

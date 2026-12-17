@@ -1,10 +1,10 @@
 "use client";
 
-import React from "react";
-import Link from "next/link";
+import React, { Suspense } from "react";
 import { ShieldCheck, Sparkles } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
+import { CustomerAuthCard } from "@/components/store/CustomerAuthCard";
 import { formatINR, formatShortDate } from "@/lib/format";
 
 export default function ProfilePage() {
@@ -16,20 +16,15 @@ export default function ProfilePage() {
 
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         {!activeCustomer ? (
-          <div className="border border-[#E8E2D7] bg-[#FAF8F4] p-10 text-center">
-            <h2 className="font-serif text-2xl font-semibold">
-              Sign in to view your profile
-            </h2>
-            <p className="mt-2 text-sm text-neutral-500">
-              Use your registered mobile number and Date of Birth.
-            </p>
-            <Link
-              href="/login"
-              className="mt-5 inline-block bg-[#141414] px-7 py-3 text-xs font-semibold uppercase tracking-wider text-white"
-            >
-              Go to Login
-            </Link>
-          </div>
+          <Suspense
+            fallback={
+              <div className="py-12 text-center text-xs text-neutral-500">
+                Loading account setup...
+              </div>
+            }
+          >
+            <CustomerAuthCard defaultMode="REGISTER" redirectTo="/profile" />
+          </Suspense>
         ) : (
           <div className="grid gap-8 md:grid-cols-2">
             <div className="border border-[#E8E2D7] p-6 space-y-4">
@@ -51,7 +46,7 @@ export default function ProfilePage() {
                 </div>
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-neutral-500">
-                    DOB Security Key
+                    6-Digit Security Password
                   </p>
                   <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
                     <ShieldCheck className="h-4 w-4" /> Encrypted (bcrypt hash — never stored plain)

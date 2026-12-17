@@ -186,7 +186,7 @@ export default function OrderDetailPage({
               <div className="pt-2 flex items-center gap-1.5 text-[11px] text-emerald-700">
                 <ShieldCheck className="h-4 w-4" />
                 <span>
-                  Cashfree {order.paymentStatus} •{" "}
+                  Payment {order.paymentStatus} •{" "}
                   {order.razorpayPaymentId ?? order.razorpayOrderId}
                 </span>
               </div>
