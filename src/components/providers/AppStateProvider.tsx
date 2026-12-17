@@ -96,21 +96,31 @@ interface AppStateContextValue {
   setDefaultAddress: (addrId: string) => Promise<void>;
   deleteCustomerAddress: (addrId: string) => Promise<void>;
 
-  createRazorpayOrder: () => Promise<{
-    razorpayOrderId: string;
-    amountPaise: number;
-    currency: string;
-    keyId: string;
-  }>;
-  verifyRazorpayPayment: (params: {
-    razorpay_order_id: string;
-    razorpay_payment_id: string;
-    razorpay_signature: string;
+  createCashfreeSession: (params: {
     customerName: string;
     customerPhone: string;
     dob?: string;
     address: Address;
-  }) => Promise<OnlineOrder>;
+  }) => Promise<{
+    orderId: string;
+    cfOrderId?: string;
+    paymentSessionId: string;
+    mode: "production";
+    amountPaise: number;
+  }>;
+  verifyCashfreeOrder: (orderId: string) => Promise<{
+    status: "PAID" | "INCOMPLETE" | "FAILED";
+    order?: OnlineOrder;
+    message?: string;
+  }>;
+  reportCashfreeIncomplete: (params: {
+    orderId: string;
+    reason?: string;
+    status?: "INCOMPLETE" | "FAILED";
+  }) => Promise<{
+    status: "PAID" | "INCOMPLETE" | "FAILED";
+    order?: OnlineOrder;
+  }>;
 
   refreshStore: () => Promise<void>;
   toastMessage: string | null;
@@ -260,7 +270,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           productName: product.name,
           brand: product.brand,
           slug: product.slug,
-          image: product.images[0] ?? "/images/prod-oud-elixir.webp",
+          image: product.images[0] ?? "",
           mlSize: variant.mlSize,
           sku: variant.sku,
           price: variant.price,
@@ -418,54 +428,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     showToast("Address removed.");
   };
 
-  const createRazorpayOrder = async () => {
-    return storeFetch<{
-      razorpayOrderId: string;
-      amountPaise: number;
-      currency: string;
-      keyId: string;
-    }>("/payments/razorpay/order", {
-      method: "POST",
-      body: JSON.stringify({
-        couponCode: appliedCoupon?.code,
-        customerPhone: activeCustomer?.phone,
-        items: cart.map((c) => ({
-          variantId: c.variantId,
-          qty: c.qty,
-        })),
-      }),
-    });
-  };
-
-  const verifyRazorpayPayment = async ({
-    razorpay_order_id,
-    razorpay_payment_id,
-    razorpay_signature,
+  const createCashfreeSession: AppStateContextValue["createCashfreeSession"] = async ({
     customerName,
     customerPhone,
     dob,
     address,
-  }: {
-    razorpay_order_id: string;
-    razorpay_payment_id: string;
-    razorpay_signature: string;
-    customerName: string;
-    customerPhone: string;
-    dob?: string;
-    address: Address;
   }) => {
     const cleanPhone = customerPhone.replace(/\D/g, "").slice(-10);
-    const created = await storeFetch<OnlineOrder>("/payments/razorpay/verify", {
+    const res = await storeFetch<{
+      orderId: string;
+      cfOrderId?: string;
+      paymentSessionId: string;
+      mode: "production";
+      amountPaise: number;
+      accessToken?: string;
+      refreshToken?: string;
+    }>("/payments/cashfree/session", {
       method: "POST",
       body: JSON.stringify({
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature,
         customerName: customerName.trim(),
         customerPhone: cleanPhone,
         dob: dob ? normalizeDob(dob) : undefined,
         couponCode: appliedCoupon?.code,
         address: {
+          id: address.id,
           label: address.label,
           recipientName: address.recipientName,
           phone: address.phone,
@@ -483,12 +469,62 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }),
     });
 
-    setOrders((prev) => [created, ...prev]);
-    clearCart();
-    void refreshStore();
-    showToast(`Order ${created.orderNo} confirmed & stock synced!`);
-    return created;
+    if (res.accessToken && res.refreshToken) {
+      saveStoreTokens(res.accessToken, res.refreshToken);
+      void loadCustomerSession();
+    }
+    return {
+      orderId: res.orderId,
+      cfOrderId: res.cfOrderId,
+      paymentSessionId: res.paymentSessionId,
+      mode: res.mode,
+      amountPaise: res.amountPaise,
+    };
   };
+
+  const verifyCashfreeOrder: AppStateContextValue["verifyCashfreeOrder"] = async (
+    orderId
+  ) => {
+    const res = await storeFetch<{
+      status: "PAID" | "INCOMPLETE" | "FAILED";
+      order?: OnlineOrder;
+      message?: string;
+    }>("/payments/cashfree/verify", {
+      method: "POST",
+      body: JSON.stringify({ orderId }),
+    });
+
+    if (res.status === "PAID" && res.order) {
+      setOrders((prev) => {
+        const exists = prev.some((o) => o.id === res.order!.id);
+        return exists ? prev : [res.order!, ...prev];
+      });
+      clearCart();
+      void refreshStore();
+    }
+    return res;
+  };
+
+  const reportCashfreeIncomplete: AppStateContextValue["reportCashfreeIncomplete"] =
+    async ({ orderId, reason, status }) => {
+      const res = await storeFetch<{
+        status: "PAID" | "INCOMPLETE" | "FAILED";
+        order?: OnlineOrder;
+      }>("/payments/cashfree/abandon", {
+        method: "POST",
+        body: JSON.stringify({ orderId, reason, status }),
+      });
+
+      if (res.status === "PAID" && res.order) {
+        setOrders((prev) => {
+          const exists = prev.some((o) => o.id === res.order!.id);
+          return exists ? prev : [res.order!, ...prev];
+        });
+        clearCart();
+        void refreshStore();
+      }
+      return res;
+    };
 
   return (
     <AppStateContext.Provider
@@ -519,8 +555,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         addCustomerAddress,
         setDefaultAddress,
         deleteCustomerAddress,
-        createRazorpayOrder,
-        verifyRazorpayPayment,
+        createCashfreeSession,
+        verifyCashfreeOrder,
+        reportCashfreeIncomplete,
         refreshStore,
         toastMessage,
         showToast,

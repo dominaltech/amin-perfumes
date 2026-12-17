@@ -5,7 +5,9 @@ export type GenderCategory =
   | "Attar"
   | "Oud"
   | "Bakhoor"
-  | "Gift Sets";
+  | "Gift Sets"
+  | "Items"
+  | "Accessories";
 
 export type ScentFamily =
   | "Oud & Woody"

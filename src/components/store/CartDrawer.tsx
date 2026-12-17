@@ -130,13 +130,17 @@ export function CartDrawer() {
                   <Link
                     href={`/products/${item.slug}`}
                     onClick={() => setCartDrawerOpen(false)}
-                    className="h-20 w-20 shrink-0 overflow-hidden border border-[#E5DFD3] bg-[#F9F6F0]"
+                    className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden border border-[#E5DFD3] bg-[#F9F6F0]"
                   >
-                    <img
-                      src={item.image}
-                      alt={item.productName}
-                      className="h-full w-full object-cover"
-                    />
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.productName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <ShoppingBag className="h-5 w-5 text-[#8C705F]/60" />
+                    )}
                   </Link>
                   <div className="flex flex-1 flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">

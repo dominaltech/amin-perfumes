@@ -1,0 +1,245 @@
+import crypto from "crypto";
+import { paiseToRupees, serializeOrderRow } from "./domain";
+import { getSupabaseAdmin } from "./supabase";
+import { notifyAdminPaymentEvent } from "./web-push";
+
+export function getCashfreeCredentials() {
+  const appId = (process.env.CASHFREE_APP_ID || "").trim();
+  const secretKey = (process.env.CASHFREE_SECRET_KEY || "").trim();
+  const webhookSecret =
+    (process.env.CASHFREE_WEBHOOK_SECRET || "").trim() || secretKey;
+  const isTestKey =
+    appId.toUpperCase().startsWith("TEST") ||
+    secretKey.toLowerCase().includes("_test_");
+
+  return {
+    appId,
+    secretKey,
+    webhookSecret,
+    mode: "production" as const,
+    baseUrl: "https://api.cashfree.com/pg",
+    isTestKey,
+    configured:
+      Boolean(appId && secretKey) &&
+      !appId.includes("xxxx") &&
+      !secretKey.includes("xxxx") &&
+      !isTestKey,
+  };
+}
+
+export function verifyCashfreeWebhookSignature(
+  rawBody: string,
+  timestamp: string,
+  signature: string,
+  secretKey: string
+): boolean {
+  if (!timestamp || !signature || !secretKey) return false;
+  const expected = crypto
+    .createHmac("sha256", secretKey)
+    .update(`${timestamp}${rawBody}`)
+    .digest("base64");
+  const sigBuf = Buffer.from(signature, "utf8");
+  const expBuf = Buffer.from(expected, "utf8");
+  return sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+}
+
+export async function fetchCashfreeOrderStatus(orderId: string) {
+  const { appId, secretKey, baseUrl, configured, isTestKey } =
+    getCashfreeCredentials();
+  if (!configured) {
+    throw new Error(
+      isTestKey
+        ? "Cashfree sandbox/test keys are disabled. Add Production CASHFREE_APP_ID and CASHFREE_SECRET_KEY in Cloudflare environment variables."
+        : "Cashfree Production is not configured yet. Add CASHFREE_APP_ID and CASHFREE_SECRET_KEY in Cloudflare environment variables."
+    );
+  }
+
+  const headers = {
+    "x-api-version": "2023-08-01",
+    "x-client-id": appId,
+    "x-client-secret": secretKey,
+  };
+
+  const [orderRes, paymentsRes] = await Promise.all([
+    fetch(`${baseUrl}/orders/${encodeURIComponent(orderId)}`, { headers }),
+    fetch(`${baseUrl}/orders/${encodeURIComponent(orderId)}/payments`, {
+      headers,
+    }),
+  ]);
+
+  const orderJson = (await orderRes.json().catch(() => ({}))) as {
+    order_id?: string;
+    cf_order_id?: string | number;
+    order_status?: string;
+    message?: string;
+  };
+  const paymentsList = (await paymentsRes.json().catch(() => [])) as Array<{
+    cf_payment_id?: string | number;
+    payment_status?: string;
+    payment_message?: string;
+    error_details?: { error_description?: string };
+  }>;
+
+  if (!orderRes.ok) {
+    throw new Error(orderJson.message || "Unable to fetch Cashfree order status");
+  }
+
+  const latestPayment = Array.isArray(paymentsList) ? paymentsList[0] : undefined;
+  return {
+    orderStatus: String(orderJson.order_status || "ACTIVE").toUpperCase(),
+    cfOrderId: orderJson.cf_order_id ? String(orderJson.cf_order_id) : undefined,
+    cfPaymentId: latestPayment?.cf_payment_id
+      ? String(latestPayment.cf_payment_id)
+      : undefined,
+    paymentStatus: latestPayment?.payment_status
+      ? String(latestPayment.payment_status).toUpperCase()
+      : undefined,
+    failureReason:
+      latestPayment?.error_details?.error_description ||
+      latestPayment?.payment_message ||
+      undefined,
+  };
+}
+
+export async function completeCashfreePaidOrder(params: {
+  cashfreeOrderId: string;
+  cfPaymentId?: string;
+}) {
+  const sb = getSupabaseAdmin();
+  const { data: session, error: sessErr } = await sb
+    .from("PaymentSession")
+    .select("*")
+    .eq("cashfreeOrderId", params.cashfreeOrderId)
+    .maybeSingle();
+
+  if (sessErr || !session) {
+    throw new Error("Payment session not found for this order.");
+  }
+
+  if (session.orderId) {
+    const { data: existingOrder } = await sb
+      .from("Order")
+      .select(
+        "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
+      )
+      .eq("id", session.orderId)
+      .single();
+    if (existingOrder) {
+      return serializeOrderRow(existingOrder as Record<string, unknown>);
+    }
+  }
+
+  const { data: orderId, error: rpcErr } = await sb.rpc(
+    "create_online_order_tx",
+    {
+      p_customer_id: session.customerId,
+      p_customer_name: session.customerName,
+      p_items: session.items,
+      p_coupon_code: session.couponCode,
+      p_delivery_paise: session.deliveryPaise,
+      p_subtotal_paise: session.subtotalPaise,
+      p_discount_paise: session.discountPaise,
+      p_total_paise: session.totalPaise,
+      p_payment_status: "PAID",
+      p_razorpay_order_id: params.cashfreeOrderId,
+      p_razorpay_payment_id: params.cfPaymentId || `CF_${params.cashfreeOrderId}`,
+      p_shipping_address: session.shippingAddress,
+    }
+  );
+
+  if (rpcErr || !orderId) {
+    throw new Error(rpcErr?.message || "Failed to finalize paid order");
+  }
+
+  await sb
+    .from("PaymentSession")
+    .update({
+      status: "PAID",
+      orderId: String(orderId),
+      cfPaymentId: params.cfPaymentId || session.cfPaymentId,
+      updatedAt: new Date().toISOString(),
+    })
+    .eq("id", session.id);
+
+  const { data: orderRow } = await sb
+    .from("Order")
+    .select(
+      "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
+    )
+    .eq("id", orderId)
+    .single();
+
+  if (!session.notifiedPaidAt) {
+    await sb
+      .from("PaymentSession")
+      .update({ notifiedPaidAt: new Date().toISOString() })
+      .eq("id", session.id);
+
+    const amountRs = paiseToRupees(Number(session.totalPaise));
+    await notifyAdminPaymentEvent({
+      type: "PAYMENT_PAID",
+      title: `Paid Order ${orderRow?.orderNo || ""} — ₹${amountRs.toLocaleString("en-IN")}`,
+      body: `${session.customerName} (${session.customerPhone}) completed Cashfree payment.`,
+      url: "/orders",
+      cashfreeOrderId: params.cashfreeOrderId,
+      orderId: String(orderId),
+      customerName: session.customerName,
+      customerPhone: session.customerPhone,
+      amountPaise: Number(session.totalPaise),
+    });
+  }
+
+  return serializeOrderRow((orderRow ?? {}) as Record<string, unknown>);
+}
+
+export async function markCashfreePaymentIncomplete(params: {
+  cashfreeOrderId: string;
+  status: "INCOMPLETE" | "FAILED";
+  reason?: string;
+}) {
+  const sb = getSupabaseAdmin();
+  const { data: session } = await sb
+    .from("PaymentSession")
+    .select("*")
+    .eq("cashfreeOrderId", params.cashfreeOrderId)
+    .maybeSingle();
+
+  if (!session || session.status === "PAID" || session.orderId) {
+    return;
+  }
+
+  const cleanReason =
+    params.reason?.trim() ||
+    (params.status === "FAILED"
+      ? "Payment failed at bank/gateway"
+      : "Customer closed or did not complete checkout");
+
+  await sb
+    .from("PaymentSession")
+    .update({
+      status: params.status,
+      failureReason: cleanReason,
+      updatedAt: new Date().toISOString(),
+    })
+    .eq("id", session.id);
+
+  if (!session.notifiedIncompleteAt) {
+    await sb
+      .from("PaymentSession")
+      .update({ notifiedIncompleteAt: new Date().toISOString() })
+      .eq("id", session.id);
+
+    const amountRs = paiseToRupees(Number(session.totalPaise));
+    await notifyAdminPaymentEvent({
+      type: params.status === "FAILED" ? "PAYMENT_FAILED" : "PAYMENT_INCOMPLETE",
+      title: `Payment Not Completed — ₹${amountRs.toLocaleString("en-IN")}`,
+      body: `${session.customerName} (${session.customerPhone}) started payment but did not finish: ${cleanReason}`,
+      url: "/orders",
+      cashfreeOrderId: params.cashfreeOrderId,
+      customerName: session.customerName,
+      customerPhone: session.customerPhone,
+      amountPaise: Number(session.totalPaise),
+    });
+  }
+}
+

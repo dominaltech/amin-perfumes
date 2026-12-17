@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   CheckCircle2,
   CreditCard,
   Lock,
   MapPin,
   ShieldCheck,
+  ShoppingBag,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { formatINR } from "@/lib/format";
@@ -16,16 +18,25 @@ import { Address } from "@/lib/types";
 
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+    Cashfree?: (options: { mode: "production" }) => {
+      checkout: (opts: {
+        paymentSessionId: string;
+        redirectTarget?: "_self" | "_blank" | "_modal";
+      }) => Promise<{
+        error?: { message?: string };
+        redirect?: boolean;
+        paymentDetails?: { paymentMessage?: string };
+      }>;
+    };
   }
 }
 
-function loadRazorpayScript(): Promise<boolean> {
+function loadCashfreeScript(): Promise<boolean> {
   return new Promise((resolve) => {
     if (typeof window === "undefined") return resolve(false);
-    if (window.Razorpay) return resolve(true);
+    if (window.Cashfree) return resolve(true);
     const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
     script.onload = () => resolve(true);
     script.onerror = () => resolve(false);
     document.body.appendChild(script);
@@ -40,8 +51,9 @@ export default function CheckoutPage() {
     appliedCoupon,
     settings,
     activeCustomer,
-    createRazorpayOrder,
-    verifyRazorpayPayment,
+    createCashfreeSession,
+    verifyCashfreeOrder,
+    reportCashfreeIncomplete,
     showToast,
   } = useAppState();
 
@@ -63,6 +75,23 @@ export default function CheckoutPage() {
   const [pincode, setPincode] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeCustomer) return;
+    if (!name && activeCustomer.name) setName(activeCustomer.name);
+    if (!phone && activeCustomer.phone) setPhone(activeCustomer.phone);
+    if (
+      selectedAddressId === "new" &&
+      activeCustomer.addresses.length > 0 &&
+      !line1
+    ) {
+      const def =
+        activeCustomer.addresses.find((a) => a.isDefault) ??
+        activeCustomer.addresses[0];
+      if (def) setSelectedAddressId(def.id);
+    }
+  }, [activeCustomer, line1, name, phone, selectedAddressId]);
 
   const discount = appliedCoupon
     ? appliedCoupon.type === "PERCENT"
@@ -75,8 +104,9 @@ export default function CheckoutPage() {
       : settings.deliveryCharge;
   const total = Math.max(0, cartSubtotal - discount + delivery);
 
-  const handleOpenRazorpay = async (e: React.FormEvent) => {
+  const handleStartCashfreePayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPaymentError(null);
     if (!name.trim() || phone.replace(/\D/g, "").length < 10) {
       showToast("Please enter customer name and 10-digit mobile number.");
       return;
@@ -111,65 +141,73 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
-      const loaded = await loadRazorpayScript();
-      if (!loaded || !window.Razorpay) {
-        throw new Error("Could not load Razorpay Checkout SDK.");
+      const loaded = await loadCashfreeScript();
+      if (!loaded || !window.Cashfree) {
+        throw new Error("Could not load Cashfree Checkout SDK.");
       }
-      const orderInit = await createRazorpayOrder();
 
-      const rzp = new window.Razorpay({
-        key: orderInit.keyId,
-        amount: orderInit.amountPaise,
-        currency: orderInit.currency,
-        name: settings.shopName || "AMIN Perfumes",
-        description: "Luxury Fragrances & Pure Attars",
-        order_id: orderInit.razorpayOrderId,
-        prefill: {
-          name: name.trim(),
-          contact: phone.replace(/\D/g, "").slice(-10),
-        },
-        theme: { color: "#654D3E" },
-        handler: async (resp: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          try {
-            const created = await verifyRazorpayPayment({
-              razorpay_order_id: resp.razorpay_order_id,
-              razorpay_payment_id: resp.razorpay_payment_id,
-              razorpay_signature: resp.razorpay_signature,
-              customerName: name.trim(),
-              customerPhone: phone.trim(),
-              dob,
-              address: chosenAddress,
-            });
-            router.push(
-              `/order-success?orderNo=${encodeURIComponent(created.orderNo)}`
-            );
-          } catch (err) {
-            showToast(
-              err instanceof Error
-                ? err.message
-                : "Payment verification failed"
-            );
-          } finally {
-            setSubmitting(false);
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            setSubmitting(false);
-            showToast("Payment cancelled.");
-          },
-        },
+      const session = await createCashfreeSession({
+        customerName: name.trim(),
+        customerPhone: phone.trim(),
+        dob,
+        address: chosenAddress,
       });
-      rzp.open();
+
+      const cashfree = window.Cashfree({ mode: "production" });
+      const result = await cashfree.checkout({
+        paymentSessionId: session.paymentSessionId,
+        redirectTarget: "_modal",
+      });
+
+      if (result?.redirect) {
+        // Browser will redirect to return_url (/order-success?order_id=...)
+        return;
+      }
+
+      if (result?.paymentDetails) {
+        const verified = await verifyCashfreeOrder(session.orderId);
+        if (verified.status === "PAID" && verified.order) {
+          router.push(
+            `/order-success?orderNo=${encodeURIComponent(
+              verified.order.orderNo
+            )}`
+          );
+          return;
+        }
+        const failMsg =
+          verified.message || "Payment did not complete. Please try again.";
+        setPaymentError(failMsg);
+        showToast(failMsg);
+        setSubmitting(false);
+        return;
+      }
+
+      // Modal dismissed / failed client-side without completion -> verify & notify Admin
+      const errMsg =
+        result?.error?.message ||
+        "Payment was closed before completion. You can retry safely below.";
+      const fallback = await reportCashfreeIncomplete({
+        orderId: session.orderId,
+        reason: errMsg,
+        status: result?.error ? "FAILED" : "INCOMPLETE",
+      });
+      if (fallback.status === "PAID" && fallback.order) {
+        router.push(
+          `/order-success?orderNo=${encodeURIComponent(fallback.order.orderNo)}`
+        );
+        return;
+      }
+      setPaymentError(errMsg);
+      showToast(errMsg);
+      setSubmitting(false);
     } catch (err) {
       setSubmitting(false);
-      showToast(
-        err instanceof Error ? err.message : "Could not start Razorpay checkout"
-      );
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Could not start Cashfree checkout";
+      setPaymentError(msg);
+      showToast(msg);
     }
   };
 
@@ -196,19 +234,31 @@ export default function CheckoutPage() {
         <div className="mb-8 flex items-center justify-between border-b border-[#E8E2D7] pb-5">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#B88933]">
-              Express Boutique Checkout
+              Express Checkout
             </p>
             <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-semibold">
-              Delivery &amp; Razorpay Payment
+              Delivery &amp; Cashfree Payment
             </h1>
           </div>
           <div className="hidden sm:flex items-center gap-2 text-xs text-neutral-600">
             <Lock className="h-4 w-4 text-[#B88933]" />
-            256-bit Encrypted • Atomic Stock Lock
+            256-bit Encrypted • Instant Confirmation
           </div>
         </div>
 
-        <form onSubmit={handleOpenRazorpay} className="grid gap-8 lg:grid-cols-[1fr_400px]">
+        {paymentError && (
+          <div className="mb-6 flex items-start gap-3 border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div>
+              <p className="font-bold uppercase tracking-wider">
+                Payment Not Completed
+              </p>
+              <p className="mt-0.5">{paymentError}</p>
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleStartCashfreePayment} className="grid gap-8 lg:grid-cols-[1fr_400px]">
           <div className="space-y-6">
             {/* Step 1: Customer Identity (Phone + DOB auth model) */}
             <section className="border border-[#E8E2D7] bg-white p-6">
@@ -400,11 +450,17 @@ export default function CheckoutPage() {
             <div className="mt-4 max-h-64 space-y-3 overflow-y-auto pr-1">
               {cart.map((item) => (
                 <div key={item.variantId} className="flex items-center gap-3 text-xs">
-                  <img
-                    src={item.image}
-                    alt={item.productName}
-                    className="h-12 w-12 rounded border border-[#E8E2D7] object-cover bg-[#F7F4EE]"
-                  />
+                  {item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.productName}
+                      className="h-12 w-12 rounded border border-[#E8E2D7] object-cover bg-[#F7F4EE]"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border border-[#E8E2D7] bg-[#F7F4EE] text-[#8C705F]/60">
+                      <ShoppingBag className="h-4 w-4" />
+                    </div>
+                  )}
                   <div className="flex-1 min-w-0">
                     <p className="truncate font-semibold text-[#141414]">
                       {item.productName}
@@ -450,13 +506,13 @@ export default function CheckoutPage() {
             >
               <CreditCard className="h-4 w-4" />
               {submitting
-                ? "Opening Razorpay..."
-                : `Pay ${formatINR(total)} via Razorpay`}
+                ? "Opening Cashfree Checkout..."
+                : `Pay ${formatINR(total)} via Cashfree`}
             </button>
 
             <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-neutral-500">
               <ShieldCheck className="h-4 w-4 text-[#B88933]" />
-              UPI, Cards, Netbanking &amp; Wallets supported
+              Cashfree Secure Gateway • UPI, Cards &amp; Netbanking
             </p>
           </aside>
         </form>

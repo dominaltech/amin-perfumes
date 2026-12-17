@@ -14,13 +14,6 @@ const CORE_LOCAL_IMAGES = [
   "/images/hero-attar.webp",
   "/images/hero-bakhoor-ritual.webp",
   "/images/heritage-craft.webp",
-  "/images/prod-oud-elixir.webp",
-  "/images/prod-royal-attar.webp",
-  "/images/prod-blue-aqua.webp",
-  "/images/prod-saffron-edp.webp",
-  "/images/prod-emerald-oud.webp",
-  "/images/prod-bakhoor.webp",
-  "/images/prod-gift-box.webp",
 ];
 
 interface VersionResponse {

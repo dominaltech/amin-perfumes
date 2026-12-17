@@ -76,13 +76,17 @@ export default function CartPage() {
                 <div key={item.variantId} className="flex gap-5 py-6">
                   <Link
                     href={`/products/${item.slug}`}
-                    className="h-24 w-24 shrink-0 overflow-hidden border border-[#E8E2D7] bg-[#F7F4EE]"
+                    className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden border border-[#E8E2D7] bg-[#F7F4EE]"
                   >
-                    <img
-                      src={item.image}
-                      alt={item.productName}
-                      className="h-full w-full object-cover"
-                    />
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.productName}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <ShoppingBag className="h-6 w-6 text-[#8C705F]/60" />
+                    )}
                   </Link>
                   <div className="flex flex-1 flex-col justify-between">
                     <div className="flex items-start justify-between gap-4">
@@ -210,7 +214,7 @@ export default function CartPage() {
 
               <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-neutral-500">
                 <ShieldCheck className="h-4 w-4 text-[#B88933]" />
-                Stock reserved on order confirmation • Razorpay Protected
+                Stock reserved on order confirmation • Cashfree Protected
               </p>
             </aside>
           </div>

@@ -123,41 +123,13 @@ const FALLBACK_MID_PROMO: BannerAd = {
 };
 
 const CATEGORY_TILES = [
-  {
-    name: "Oud Series",
-    href: "/products?category=Oud",
-    image: "/images/prod-oud-elixir.webp",
-  },
-  {
-    name: "Pure Attar",
-    href: "/products?category=Attar",
-    image: "/images/prod-royal-attar.webp",
-  },
-  {
-    name: "Men",
-    href: "/products?category=Men",
-    image: "/images/prod-blue-aqua.webp",
-  },
-  {
-    name: "Women",
-    href: "/products?category=Women",
-    image: "/images/prod-saffron-edp.webp",
-  },
-  {
-    name: "Unisex",
-    href: "/products?category=Unisex",
-    image: "/images/prod-emerald-oud.webp",
-  },
-  {
-    name: "Bakhoor",
-    href: "/products?category=Bakhoor",
-    image: "/images/prod-bakhoor.webp",
-  },
-  {
-    name: "Gift Sets",
-    href: "/products?category=Gift+Sets",
-    image: "/images/prod-gift-box.webp",
-  },
+  { name: "Oud Series", category: "Oud", href: "/products?category=Oud" },
+  { name: "Pure Attar", category: "Attar", href: "/products?category=Attar" },
+  { name: "Men", category: "Men", href: "/products?category=Men" },
+  { name: "Women", category: "Women", href: "/products?category=Women" },
+  { name: "Unisex", category: "Unisex", href: "/products?category=Unisex" },
+  { name: "Bakhoor", category: "Bakhoor", href: "/products?category=Bakhoor" },
+  { name: "Gift Sets", category: "Gift Sets", href: "/products?category=Gift+Sets" },
 ];
 
 const BESTSELLER_TABS = [
@@ -422,28 +394,40 @@ export default function HomePage() {
           </div>
 
           <div className="no-scrollbar mt-7 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 lg:grid lg:grid-cols-7 lg:gap-4 lg:overflow-visible">
-            {CATEGORY_TILES.map((cat) => (
-              <Link
-                key={cat.name}
-                href={cat.href}
-                className="group flex w-24 shrink-0 snap-start flex-col items-center text-center sm:w-28 lg:w-auto"
-              >
-                <div className="aspect-square w-full overflow-hidden rounded-full border border-[#E6DDD5] bg-white p-1 transition-all duration-300 group-hover:border-[#654D3E]">
-                  <div className="h-full w-full overflow-hidden rounded-full">
-                    <img
-                      src={cat.image}
-                      alt={cat.name}
-                      loading="eager"
-                      decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
+            {CATEGORY_TILES.map((cat) => {
+              const catImg =
+                activeProducts.find(
+                  (p) => p.category === cat.category && Boolean(p.images?.[0])
+                )?.images[0] ?? "";
+              return (
+                <Link
+                  key={cat.name}
+                  href={cat.href}
+                  className="group flex w-24 shrink-0 snap-start flex-col items-center text-center sm:w-28 lg:w-auto"
+                >
+                  <div className="aspect-square w-full overflow-hidden rounded-full border border-[#E6DDD5] bg-white p-1 transition-all duration-300 group-hover:border-[#654D3E]">
+                    <div className="h-full w-full overflow-hidden rounded-full bg-[#F8F5F2]">
+                      {catImg ? (
+                        <img
+                          src={catImg}
+                          alt={cat.name}
+                          loading="eager"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#F8F5F2] to-[#EFE9E3] font-serif text-lg font-semibold text-[#654D3E]">
+                          {cat.name.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <h3 className="mt-2.5 text-xs font-semibold text-[#654D3E]">
-                  {cat.name}
-                </h3>
-              </Link>
-            ))}
+                  <h3 className="mt-2.5 text-xs font-semibold text-[#654D3E]">
+                    {cat.name}
+                  </h3>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>

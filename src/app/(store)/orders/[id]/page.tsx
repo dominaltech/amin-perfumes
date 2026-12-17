@@ -2,7 +2,7 @@
 
 import React, { use } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Circle, MapPin, Printer, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Circle, MapPin, Package, Printer, ShieldCheck } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
 import { formatDateIST, formatINR } from "@/lib/format";
@@ -106,11 +106,17 @@ export default function OrderDetailPage({
               <div className="mt-4 divide-y divide-[#F4EFE6]">
                 {order.items.map((item) => (
                   <div key={item.variantId} className="flex items-center gap-4 py-4">
-                    <img
-                      src={item.image}
-                      alt={item.productName}
-                      className="h-16 w-16 rounded border border-[#E8E2D7] object-cover bg-[#F7F4EE]"
-                    />
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.productName}
+                        className="h-16 w-16 rounded border border-[#E8E2D7] object-cover bg-[#F7F4EE]"
+                      />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded border border-[#E8E2D7] bg-[#F7F4EE] text-neutral-400">
+                        <Package className="h-5 w-5" />
+                      </div>
+                    )}
                     <div className="flex-1">
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-[#B88933]">
                         {item.brand}
@@ -180,7 +186,7 @@ export default function OrderDetailPage({
               <div className="pt-2 flex items-center gap-1.5 text-[11px] text-emerald-700">
                 <ShieldCheck className="h-4 w-4" />
                 <span>
-                  Razorpay {order.paymentStatus} •{" "}
+                  Cashfree {order.paymentStatus} •{" "}
                   {order.razorpayPaymentId ?? order.razorpayOrderId}
                 </span>
               </div>

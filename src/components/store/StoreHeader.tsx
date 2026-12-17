@@ -12,6 +12,7 @@ import {
   Package,
   Search,
   ShoppingBag,
+  Sparkles,
   User,
   X,
 } from "lucide-react";
@@ -25,11 +26,11 @@ const NAV_ITEMS = [
     label: "Perfumes",
     href: "/products?category=Men",
     children: [
-      { label: "Men's Perfumes", href: "/products?category=Men", image: "/images/prod-blue-aqua.webp" },
-      { label: "Women's Perfumes", href: "/products?category=Women", image: "/images/prod-saffron-edp.webp" },
-      { label: "Unisex Signatures", href: "/products?category=Unisex", image: "/images/prod-emerald-oud.webp" },
-      { label: "Oud & Woody Notes", href: "/products?scent=Oud+%26+Woody", image: "/images/prod-cambodi-oud.webp" },
-      { label: "Floral & Rose Notes", href: "/products?scent=Floral+%26+Rose", image: "/images/prod-white-musk.webp" },
+      { label: "Men's Perfumes", href: "/products?category=Men", category: "Men" },
+      { label: "Women's Perfumes", href: "/products?category=Women", category: "Women" },
+      { label: "Unisex Signatures", href: "/products?category=Unisex", category: "Unisex" },
+      { label: "Oud & Woody Notes", href: "/products?scent=Oud+%26+Woody", category: "Oud" },
+      { label: "Floral & Rose Notes", href: "/products?scent=Floral+%26+Rose", category: "Women" },
     ],
   },
   { label: "Attar", href: "/products?category=Attar" },
@@ -44,55 +45,55 @@ const MENU_CATEGORIES = [
     label: "Shop All",
     subtitle: "Complete Luxury Collection",
     href: "/products",
-    image: "/images/prod-oud-elixir.webp",
+    category: "",
   },
   {
     label: "Perfumes (Men)",
     subtitle: "Woody, Marine & Spicy EDPs",
     href: "/products?category=Men",
-    image: "/images/prod-blue-aqua.webp",
+    category: "Men",
   },
   {
     label: "Perfumes (Women)",
     subtitle: "Saffron, Rose & Floral Extraits",
     href: "/products?category=Women",
-    image: "/images/prod-saffron-edp.webp",
+    category: "Women",
   },
   {
     label: "Unisex Reserve",
     subtitle: "Signature Musk & Oud Blends",
     href: "/products?category=Unisex",
-    image: "/images/prod-emerald-oud.webp",
+    category: "Unisex",
   },
   {
     label: "Pure Attar",
     subtitle: "Concentrated Perfume Oils",
     href: "/products?category=Attar",
-    image: "/images/prod-royal-attar.webp",
+    category: "Attar",
   },
   {
     label: "Oud Series",
     subtitle: "Aged Assam & Cambodi Agarwood",
     href: "/products?category=Oud",
-    image: "/images/prod-cambodi-oud.webp",
+    category: "Oud",
   },
   {
     label: "Bakhoor & Dakhoon",
     subtitle: "Home Incense & Brass Burners",
     href: "/products?category=Bakhoor",
-    image: "/images/prod-bakhoor.webp",
+    category: "Bakhoor",
   },
   {
     label: "Luxury Gift Sets",
     subtitle: "Velvet Coffrets & Discovery Boxes",
     href: "/products?category=Gift+Sets",
-    image: "/images/prod-gift-box.webp",
+    category: "Gift Sets",
   },
   {
     label: "Bestsellers",
     subtitle: "Most Loved Scents Across India",
     href: "/products?sort=bestsellers",
-    image: "/images/prod-white-musk.webp",
+    category: "",
   },
 ];
 
@@ -308,21 +309,36 @@ export function StoreHeader() {
                         Fragrances
                       </p>
                       <div className="flex flex-col gap-1">
-                        {item.children.map((sub) => (
-                          <Link
-                            key={sub.label}
-                            href={sub.href}
-                            onClick={() => setMegaOpen(false)}
-                            className="flex items-center gap-2.5 rounded-xs px-2 py-1.5 text-xs font-medium text-[#654D3E] hover:bg-[#F8F5F2] hover:text-[#654D3E]"
-                          >
-                            <img
-                              src={sub.image}
-                              alt={sub.label}
-                              className="h-7 w-7 rounded-full object-cover bg-[#F8F5F2]"
-                            />
-                            <span>{sub.label}</span>
-                          </Link>
-                        ))}
+                        {item.children.map((sub) => {
+                          const subImg =
+                            products.find(
+                              (p) =>
+                                p.isActive &&
+                                p.category === sub.category &&
+                                Boolean(p.images?.[0])
+                            )?.images[0] ?? "";
+                          return (
+                            <Link
+                              key={sub.label}
+                              href={sub.href}
+                              onClick={() => setMegaOpen(false)}
+                              className="flex items-center gap-2.5 rounded-xs px-2 py-1.5 text-xs font-medium text-[#654D3E] hover:bg-[#F8F5F2] hover:text-[#654D3E]"
+                            >
+                              {subImg ? (
+                                <img
+                                  src={subImg}
+                                  alt={sub.label}
+                                  className="h-7 w-7 rounded-full object-cover bg-[#F8F5F2]"
+                                />
+                              ) : (
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F8F5F2] font-serif text-[10px] font-semibold text-[#654D3E]">
+                                  {sub.label.slice(0, 2).toUpperCase()}
+                                </span>
+                              )}
+                              <span>{sub.label}</span>
+                            </Link>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -441,32 +457,50 @@ export function StoreHeader() {
 
             <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
               <div className="space-y-2">
-                {MENU_CATEGORIES.map((cat, idx) => (
-                  <Link
-                    key={cat.label}
-                    href={cat.href}
-                    onClick={() => setMenuOpen(false)}
-                    style={{ animationDelay: `${60 + idx * 38}ms` }}
-                    className="animate-bottom-to-top group flex items-center gap-3.5 rounded-[4px] border border-neutral-100 bg-white p-2.5 transition-all hover:border-[#8C705F] hover:bg-[#F8F5F2]"
-                  >
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-neutral-200 bg-[#F8F5F2]">
-                      <img
-                        src={cat.image}
-                        alt={cat.label}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#654D3E]">
-                        {cat.label}
-                      </p>
-                      <p className="truncate text-[11px] text-neutral-500">
-                        {cat.subtitle}
-                      </p>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-neutral-400 group-hover:text-[#8C705F]" />
-                  </Link>
-                ))}
+                {MENU_CATEGORIES.map((cat, idx) => {
+                  const catImg =
+                    (cat.category
+                      ? products.find(
+                          (p) =>
+                            p.isActive &&
+                            p.category === cat.category &&
+                            Boolean(p.images?.[0])
+                        )
+                      : products.find((p) => p.isActive && Boolean(p.images?.[0]))
+                    )?.images[0] ?? "";
+                  return (
+                    <Link
+                      key={cat.label}
+                      href={cat.href}
+                      onClick={() => setMenuOpen(false)}
+                      style={{ animationDelay: `${60 + idx * 38}ms` }}
+                      className="animate-bottom-to-top group flex items-center gap-3.5 rounded-[4px] border border-neutral-100 bg-white p-2.5 transition-all hover:border-[#8C705F] hover:bg-[#F8F5F2]"
+                    >
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-neutral-200 bg-[#F8F5F2]">
+                        {catImg ? (
+                          <img
+                            src={catImg}
+                            alt={cat.label}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <span className="font-serif text-xs font-semibold text-[#654D3E]">
+                            {cat.label.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#654D3E]">
+                          {cat.label}
+                        </p>
+                        <p className="truncate text-[11px] text-neutral-500">
+                          {cat.subtitle}
+                        </p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 text-neutral-400 group-hover:text-[#8C705F]" />
+                    </Link>
+                  );
+                })}
               </div>
 
               <div
@@ -567,13 +601,17 @@ export function StoreHeader() {
                         <Link
                           href={`/products/${p.slug}`}
                           onClick={() => setSearchOpen(false)}
-                          className="aspect-square overflow-hidden bg-[#F8F5F2]"
+                          className="flex aspect-square items-center justify-center overflow-hidden bg-[#F8F5F2]"
                         >
-                          <img
-                            src={p.images[0]}
-                            alt={p.name}
-                            className="h-full w-full object-cover"
-                          />
+                          {p.images[0] ? (
+                            <img
+                              src={p.images[0]}
+                              alt={p.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Sparkles className="h-6 w-6 text-[#8C705F]/60" />
+                          )}
                         </Link>
                         <Link
                           href={`/products/${p.slug}`}

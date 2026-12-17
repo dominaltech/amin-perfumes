@@ -117,7 +117,7 @@ export function StoreFooter() {
           <p>
             © {new Date().getFullYear()} {settings.shopName} • GSTIN {settings.gstin}
           </p>
-          <p>Razorpay Verified • UPI, Cards &amp; Netbanking</p>
+          <p>Cashfree Verified • UPI, Cards &amp; Netbanking</p>
         </div>
       </div>
     </footer>

@@ -45,7 +45,24 @@ export default function CustomerOrdersPage() {
           ))}
         </div>
 
-        {filtered.length === 0 ? (
+        {!activeCustomer ? (
+          <div className="border border-[#E8E2D7] bg-[#FAF8F4] py-16 text-center px-4">
+            <Package className="mx-auto h-9 w-9 text-[#B88933]" />
+            <p className="mt-3 font-serif text-2xl font-semibold">
+              Sign in to view your Order History
+            </p>
+            <p className="mt-1 text-xs text-neutral-500">
+              Use your registered mobile number &amp; Date of Birth or create a
+              new account.
+            </p>
+            <Link
+              href="/login"
+              className="mt-5 inline-block bg-[#141414] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-white"
+            >
+              Sign In / Create Account
+            </Link>
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="border border-[#E8E2D7] bg-[#FAF8F4] py-16 text-center">
             <Package className="mx-auto h-9 w-9 text-[#B88933]" />
             <p className="mt-3 font-serif text-2xl font-semibold">
@@ -95,11 +112,17 @@ export default function CustomerOrdersPage() {
                 <div className="mt-4 flex flex-wrap gap-4">
                   {ord.items.map((item) => (
                     <div key={item.variantId} className="flex items-center gap-3">
-                      <img
-                        src={item.image}
-                        alt={item.productName}
-                        className="h-12 w-12 rounded border border-[#E8E2D7] object-cover bg-[#F7F4EE]"
-                      />
+                      {item.image ? (
+                        <img
+                          src={item.image}
+                          alt={item.productName}
+                          className="h-12 w-12 rounded border border-[#E8E2D7] object-cover bg-[#F7F4EE]"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded border border-[#E8E2D7] bg-[#F7F4EE] text-neutral-400">
+                          <Package className="h-4 w-4" />
+                        </div>
+                      )}
                       <div className="text-xs">
                         <p className="font-semibold text-[#141414]">
                           {item.productName}

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Check, Heart, Star } from "lucide-react";
+import { Check, Heart, Sparkles, Star } from "lucide-react";
 import { Product } from "@/lib/types";
 import { formatINR } from "@/lib/format";
 import { useAppState } from "@/components/providers/AppStateProvider";
@@ -41,11 +41,20 @@ export function ProductCard({ product }: { product: Product }) {
       {/* Clean Borderless Studio Image Tile */}
       <div className="relative aspect-square overflow-hidden bg-[#F8F5F2]">
         <Link href={`/products/${product.slug}`} className="block h-full w-full">
-          <img
-            src={product.images[0]}
-            alt={product.name}
-            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-          />
+          {product.images[0] ? (
+            <img
+              src={product.images[0]}
+              alt={product.name}
+              className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[#F8F5F2] text-[#8C705F]/60">
+              <Sparkles className="h-7 w-7 stroke-[1.4]" />
+              <span className="text-[10px] font-medium uppercase tracking-[0.18em]">
+                {product.brand || "AMIN"}
+              </span>
+            </div>
+          )}
         </Link>
 
         {product.badge && (

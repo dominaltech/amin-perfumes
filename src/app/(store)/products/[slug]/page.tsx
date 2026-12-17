@@ -32,10 +32,7 @@ export default function ProductDetailPage({
   const { products, addToCart, wishlistIds, toggleWishlist } = useAppState();
 
   const product = products.find((p) => p.slug === slug) ?? products[0];
-  const galleryImages =
-    product && product.images.length > 0
-      ? product.images
-      : ["/images/prod-oud-elixir.webp"];
+  const galleryImages = product?.images?.filter(Boolean) ?? [];
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(
@@ -139,15 +136,24 @@ export default function ProductDetailPage({
                 className="flex h-full w-full transition-transform duration-500 ease-out"
                 style={{ transform: `translateX(-${activeImageIdx * 100}%)` }}
               >
-                {galleryImages.map((img, i) => (
-                  <div key={`${img}-${i}`} className="h-full w-full shrink-0">
-                    <img
-                      src={img}
-                      alt={`${product.name} view ${i + 1}`}
-                      className="h-full w-full object-cover"
-                    />
+                {galleryImages.length > 0 ? (
+                  galleryImages.map((img, i) => (
+                    <div key={`${img}-${i}`} className="h-full w-full shrink-0">
+                      <img
+                        src={img}
+                        alt={`${product.name} view ${i + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex h-full w-full shrink-0 flex-col items-center justify-center gap-2 bg-[#F8F5F2] text-[#8C705F]/60">
+                    <Sparkles className="h-12 w-12 stroke-[1.3]" />
+                    <span className="text-xs font-medium uppercase tracking-[0.2em]">
+                      {product.brand || "AMIN Perfumes"}
+                    </span>
                   </div>
-                ))}
+                )}
               </div>
 
               {product.badge && (
