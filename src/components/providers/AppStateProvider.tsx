@@ -212,11 +212,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       const [prods, bans, pubSettings] = await Promise.all([
-        storeFetch<Product[]>("/products").catch(() => []),
-        storeFetch<BannerAd[]>("/marketing/banners").catch(() => []),
-        storeFetch<Partial<ShopSettings>>("/settings/public").catch(() => null),
+        storeFetch<Product[]>("/products", { cache: "no-store" }).catch(() => []),
+        storeFetch<BannerAd[]>("/marketing/banners", { cache: "no-store" }).catch(() => []),
+        storeFetch<Partial<ShopSettings>>("/settings/public", { cache: "no-store" }).catch(() => null),
       ]);
       setProducts(prods);
+      if (prods.length > 0) {
+        const variantMap = new Map(
+          prods.flatMap((p) => p.variants.map((v) => [v.id, { p, v }]))
+        );
+        setCart((prev) =>
+          prev.map((item) => {
+            const match = variantMap.get(item.variantId);
+            if (!match) return item;
+            return {
+              ...item,
+              productName: match.p.name,
+              image: match.p.images[0] ?? item.image,
+              price: match.v.price,
+              maxStock: match.v.stock,
+              mlSize: match.v.mlSize,
+            };
+          })
+        );
+      }
       setBanners(bans);
       if (pubSettings) {
         setSettings((prev) => ({ ...prev, ...pubSettings }));

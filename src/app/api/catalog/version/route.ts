@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
       await Promise.all([
         sb
           .from("Product")
-          .select("id, updatedAt, images")
+          .select("id, updatedAt, images, variants:Variant(id, pricePaise, mrpPaise, stock, updatedAt)")
           .eq("isActive", true)
           .order("id", { ascending: true }),
         sb
@@ -54,8 +54,19 @@ export async function GET(req: NextRequest) {
       for (const img of imgs) {
         if (img) urlSet.add(img);
       }
+      const vars = Array.isArray(p.variants)
+        ? (p.variants as Array<{
+            id: string;
+            pricePaise?: number;
+            mrpPaise?: number | null;
+            stock?: number;
+            updatedAt?: string;
+          }>)
+            .map((v) => `${v.id}:${v.pricePaise ?? 0}:${v.mrpPaise ?? ""}:${v.stock ?? 0}:${v.updatedAt ?? ""}`)
+            .join(";")
+        : "";
       imageSigParts.push(`p:${p.id}:${imgs.join(",")}`);
-      dataSigParts.push(`p:${p.id}:${p.updatedAt ?? ""}:${imgs.join(",")}`);
+      dataSigParts.push(`p:${p.id}:${p.updatedAt ?? ""}:${imgs.join(",")}:${vars}`);
     }
 
     const iv = fnv1aHex(imageSigParts.join("|"));
