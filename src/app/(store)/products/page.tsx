@@ -15,6 +15,8 @@ const CATEGORIES: GenderCategory[] = [
   "Unisex",
   "Bakhoor",
   "Gift Sets",
+  "Items",
+  "Accessories",
 ];
 
 const SCENTS: ScentFamily[] = [
