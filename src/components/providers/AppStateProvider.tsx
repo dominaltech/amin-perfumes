@@ -505,6 +505,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       });
       clearCart();
       void refreshStore();
+    } else {
+      void loadCustomerSession();
     }
     return res;
   };
@@ -526,6 +528,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         });
         clearCart();
         void refreshStore();
+      } else {
+        void loadCustomerSession();
       }
       return res;
     };

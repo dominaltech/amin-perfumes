@@ -128,6 +128,9 @@ export interface OnlineOrder {
   address: Address;
   createdAt: string;
   timeline: OrderTimelineStep[];
+  isIncompleteAttempt?: boolean;
+  attemptStatus?: "STARTED" | "INCOMPLETE" | "FAILED";
+  failureReason?: string;
 }
 
 export type OfflinePaymentMode = "CASH" | "UPI" | "CARD";

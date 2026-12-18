@@ -152,15 +152,16 @@ export function StoreHeader() {
     if (!menuOpen && !searchOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.history.pushState({ overlay: true }, "");
-    const onPopState = () => {
-      setMenuOpen(false);
-      setSearchOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        setSearchOpen(false);
+      }
     };
-    window.addEventListener("popstate", onPopState);
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, [menuOpen, searchOpen]);
 
@@ -187,11 +188,12 @@ export function StoreHeader() {
   };
 
   return (
-    <header
-      className={`${
-        isHome ? "fixed top-0 left-0 right-0" : "sticky top-0"
-      } z-40 w-full transform-gpu`}
-    >
+    <>
+      <header
+        className={`${
+          isHome ? "fixed top-0 left-0 right-0" : "sticky top-0"
+        } z-40 w-full`}
+      >
       {/* Announcement Strip — keeps constant height on sticky pages so scroll never shivers */}
       <div
         className={`overflow-hidden bg-white text-[11px] text-[#654D3E] ${
@@ -443,11 +445,13 @@ export function StoreHeader() {
         </div>
       </div>
 
-      {/* Left-Sliding Hamburger Drawer With Bottom-To-Top Staggered Content */}
+      </header>
+
+      {/* Left-Sliding Hamburger Drawer (rendered outside <header> so it always fills full mobile viewport) */}
       {menuOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <div className="animate-slide-left relative flex w-[88vw] max-w-sm flex-col bg-white/95 backdrop-blur-xl shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#E6DDD5] bg-[#F8F5F2] px-5 py-4">
+        <div className="fixed inset-0 z-[70] flex h-[100dvh] w-full">
+          <div className="animate-slide-left relative flex h-full w-[88vw] max-w-sm flex-col bg-white text-[#654D3E] shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-[#E6DDD5] bg-[#F8F5F2] px-5 py-4">
               <div className="flex items-center gap-2">
                 <AminBrandLogo
                   variant="mark"
@@ -467,9 +471,9 @@ export function StoreHeader() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+            <div className="flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-4">
               <div className="space-y-2">
-                {MENU_CATEGORIES.map((cat, idx) => {
+                {MENU_CATEGORIES.map((cat) => {
                   const catImg =
                     (cat.category
                       ? products.find(
@@ -485,8 +489,7 @@ export function StoreHeader() {
                       key={cat.label}
                       href={cat.href}
                       onClick={() => setMenuOpen(false)}
-                      style={{ animationDelay: `${60 + idx * 38}ms` }}
-                      className="animate-bottom-to-top group flex items-center gap-3.5 rounded-[4px] border border-neutral-100 bg-white p-2.5 transition-all hover:border-[#8C705F] hover:bg-[#F8F5F2]"
+                      className="group flex items-center gap-3.5 rounded-[4px] border border-neutral-100 bg-white p-2.5 transition-colors hover:border-[#8C705F] hover:bg-[#F8F5F2]"
                     >
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-neutral-200 bg-[#F8F5F2]">
                         {catImg ? (
@@ -515,10 +518,7 @@ export function StoreHeader() {
                 })}
               </div>
 
-              <div
-                style={{ animationDelay: `${60 + MENU_CATEGORIES.length * 38}ms` }}
-                className="animate-bottom-to-top mt-5 grid grid-cols-2 gap-2 border-t border-[#E6DDD5] pt-4"
-              >
+              <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[#E6DDD5] pt-4">
                 <Link
                   href={activeCustomer ? "/profile" : "/login"}
                   onClick={() => setMenuOpen(false)}
@@ -545,9 +545,9 @@ export function StoreHeader() {
         </div>
       )}
 
-      {/* Search Overlay */}
+      {/* Search Overlay (rendered outside <header> so it covers full mobile viewport) */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs">
+        <div className="fixed inset-0 z-[70] h-[100dvh] bg-black/45 backdrop-blur-xs">
           <div className="animate-fade-up bg-white border-b border-[#E6DDD5] px-4 py-5 shadow-xl text-[#654D3E]">
             <div className="mx-auto max-w-4xl">
               <div className="flex items-center gap-3">
@@ -668,6 +668,6 @@ export function StoreHeader() {
           <div className="h-full w-full" onClick={() => setSearchOpen(false)} />
         </div>
       )}
-    </header>
+    </>
   );
 }

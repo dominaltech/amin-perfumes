@@ -2,7 +2,17 @@
 
 import React, { use } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Circle, MapPin, Package, Printer, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Circle,
+  MapPin,
+  Package,
+  Printer,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
 import { formatDateIST, formatINR } from "@/lib/format";
@@ -47,21 +57,58 @@ export default function OrderDetailPage({
 
         <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
           <div className="space-y-6">
-            {/* Status Timeline */}
-            <section className="border border-[#E8E2D7] bg-[#FAF8F4] p-6">
+            {/* Status Timeline / Incomplete Notice */}
+            <section
+              className={`border p-6 ${
+                order.isIncompleteAttempt
+                  ? "border-amber-300 bg-amber-50/40"
+                  : "border-[#E8E2D7] bg-[#FAF8F4]"
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#B88933]">
-                    Order {order.orderNo}
+                    {order.isIncompleteAttempt
+                      ? `Checkout Ref ${order.orderNo}`
+                      : `Order ${order.orderNo}`}
                   </p>
                   <p className="text-xs text-neutral-500">
                     {formatDateIST(order.createdAt)}
                   </p>
                 </div>
-                <span className="bg-[#141414] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#D6B166]">
-                  {order.orderStatus}
+                <span
+                  className={`px-3 py-1 text-xs font-semibold uppercase tracking-wider ${
+                    order.isIncompleteAttempt
+                      ? "bg-red-100 text-red-700"
+                      : "bg-[#141414] text-[#D6B166]"
+                  }`}
+                >
+                  {order.isIncompleteAttempt
+                    ? "Order Not Complete"
+                    : order.orderStatus}
                 </span>
               </div>
+
+              {order.isIncompleteAttempt && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-amber-200 bg-white p-4 text-xs">
+                  <div className="flex items-start gap-2.5 text-amber-900">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                    <div>
+                      <p className="font-bold">Payment Failed / Incomplete</p>
+                      <p className="mt-0.5 text-neutral-600">
+                        {order.failureReason ||
+                          "This order is not complete because payment was not finished."}
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/checkout"
+                    className="inline-flex items-center gap-1.5 bg-[#141414] px-4 py-2 font-semibold uppercase tracking-wider text-white hover:bg-[#654D3E]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Retry Payment
+                  </Link>
+                </div>
+              )}
 
               <div className="mt-6 space-y-5">
                 {order.timeline.map((step, i) => (

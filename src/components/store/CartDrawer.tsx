@@ -63,7 +63,7 @@ export function CartDrawer() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div className="fixed inset-0 z-[70] flex h-[100dvh] justify-end">
       <div
         className="flex-1 bg-black/55 backdrop-blur-xs"
         onClick={() => setCartDrawerOpen(false)}
