@@ -39,7 +39,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ message: GENERIC_ERROR }, { status: 401 });
     }
 
-    const match = await bcrypt.compare(cleanPassword, customer.dobHash);
+    const stored = String(customer.dobHash || "");
+    const isBcrypt = /^\$2[aby]\$\d+\$/.test(stored);
+    const match = isBcrypt
+      ? await bcrypt.compare(cleanPassword, stored)
+      : cleanPassword === stored;
     if (!match) {
       const nextAttempts = Number(customer.failedAttempts ?? 0) + 1;
       const shouldLock = nextAttempts >= 5;
@@ -57,7 +61,11 @@ export async function POST(req: NextRequest) {
 
     await sb
       .from("Customer")
-      .update({ failedAttempts: 0, lockedUntil: null })
+      .update({
+        failedAttempts: 0,
+        lockedUntil: null,
+        ...(isBcrypt ? { dobHash: cleanPassword } : {}),
+      })
       .eq("id", customer.id);
 
     const tokens = issueCustomerTokens(customer.id);

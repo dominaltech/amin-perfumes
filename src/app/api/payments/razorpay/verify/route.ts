@@ -1,4 +1,3 @@
-import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthCustomerId } from "@/lib/server/auth";
@@ -83,7 +82,7 @@ export async function POST(req: NextRequest) {
       if (existingCust) {
         customerId = existingCust.id;
       } else {
-        const dobHash = body.dob ? await bcrypt.hash(body.dob, 10) : null;
+        const dobHash = body.dob ? body.dob.trim() : null;
         const { data: createdCust, error: custErr } = await sb
           .from("Customer")
           .insert({

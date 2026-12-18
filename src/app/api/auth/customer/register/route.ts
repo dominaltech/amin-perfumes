@@ -1,4 +1,3 @@
-import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { issueCustomerTokens } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
@@ -44,7 +43,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const passwordHash = await bcrypt.hash(cleanPassword, 10);
+    const passwordHash = cleanPassword;
     const { data: saved, error } = existing
       ? await sb
           .from("Customer")
