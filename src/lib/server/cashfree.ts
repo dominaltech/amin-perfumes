@@ -101,6 +101,60 @@ export async function fetchCashfreeOrderStatus(orderId: string) {
   };
 }
 
+async function formatSessionDetailsForAlert(
+  sb: ReturnType<typeof getSupabaseAdmin>,
+  session: Record<string, unknown>
+) {
+  const addr = (session.shippingAddress ?? {}) as {
+    line1?: string;
+    line2?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  };
+  const fullAddress = [
+    addr.line1,
+    addr.line2,
+    addr.city,
+    addr.state,
+    addr.pincode,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const rawItems = Array.isArray(session.items)
+    ? (session.items as Array<{ variantId?: string; qty?: number }>)
+    : [];
+  const variantIds = Array.from(
+    new Set(rawItems.map((i) => i.variantId).filter(Boolean))
+  ) as string[];
+
+  let itemsSummary = `${rawItems.length} item(s)`;
+  if (variantIds.length > 0) {
+    const { data: vRows } = await sb
+      .from("Variant")
+      .select("id, mlSize, product:Product(name)")
+      .in("id", variantIds);
+    const vMap = new Map<string, { name: string; ml: string }>();
+    for (const v of vRows ?? []) {
+      const prod = v.product as { name?: string } | null;
+      vMap.set(String(v.id), {
+        name: prod?.name || "Fragrance",
+        ml: String(v.mlSize || ""),
+      });
+    }
+    const labels = rawItems.map((it) => {
+      const meta = it.variantId ? vMap.get(it.variantId) : undefined;
+      return meta
+        ? `${meta.name} (${meta.ml}) x${it.qty ?? 1}`
+        : `Item x${it.qty ?? 1}`;
+    });
+    if (labels.length > 0) itemsSummary = labels.join(", ");
+  }
+
+  return { fullAddress, itemsSummary };
+}
+
 export async function completeCashfreePaidOrder(params: {
   cashfreeOrderId: string;
   cfPaymentId?: string;
@@ -176,10 +230,14 @@ export async function completeCashfreePaidOrder(params: {
       .eq("id", session.id);
 
     const amountRs = paiseToRupees(Number(session.totalPaise));
+    const { fullAddress, itemsSummary } = await formatSessionDetailsForAlert(
+      sb,
+      session as Record<string, unknown>
+    );
     await notifyAdminPaymentEvent({
       type: "PAYMENT_PAID",
-      title: `Paid Order ${orderRow?.orderNo || ""} — ₹${amountRs.toLocaleString("en-IN")}`,
-      body: `${session.customerName} (${session.customerPhone}) completed Cashfree payment.`,
+      title: `Order Paid ${orderRow?.orderNo || ""} — ₹${amountRs.toLocaleString("en-IN")}`,
+      body: `${session.customerName} (+91 ${session.customerPhone}) • Address: ${fullAddress || "N/A"} • Items: ${itemsSummary}`,
       url: "/orders",
       cashfreeOrderId: params.cashfreeOrderId,
       orderId: String(orderId),
@@ -211,7 +269,7 @@ export async function markCashfreePaymentIncomplete(params: {
   const cleanReason =
     params.reason?.trim() ||
     (params.status === "FAILED"
-      ? "Payment failed at bank/gateway"
+      ? "Payment failed at gateway"
       : "Customer closed or did not complete checkout");
 
   await sb
@@ -230,10 +288,14 @@ export async function markCashfreePaymentIncomplete(params: {
       .eq("id", session.id);
 
     const amountRs = paiseToRupees(Number(session.totalPaise));
+    const { fullAddress, itemsSummary } = await formatSessionDetailsForAlert(
+      sb,
+      session as Record<string, unknown>
+    );
     await notifyAdminPaymentEvent({
       type: params.status === "FAILED" ? "PAYMENT_FAILED" : "PAYMENT_INCOMPLETE",
       title: `Payment Not Completed — ₹${amountRs.toLocaleString("en-IN")}`,
-      body: `${session.customerName} (${session.customerPhone}) started payment but did not finish: ${cleanReason}`,
+      body: `${session.customerName} (+91 ${session.customerPhone}) • ${cleanReason} • Address: ${fullAddress || "N/A"} • Items: ${itemsSummary}`,
       url: "/orders",
       cashfreeOrderId: params.cashfreeOrderId,
       customerName: session.customerName,

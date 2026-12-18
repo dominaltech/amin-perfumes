@@ -232,7 +232,7 @@ export async function notifyAdminPaymentEvent(params: {
       body: params.body,
       url: params.url || "/orders",
       type: params.type,
-      tag: params.cashfreeOrderId || params.type,
+      tag: `${params.type.toLowerCase()}_${params.cashfreeOrderId || Date.now()}`,
     });
 
     let sent = 0;

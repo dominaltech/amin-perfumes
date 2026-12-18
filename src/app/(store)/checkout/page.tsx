@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -75,6 +75,30 @@ export default function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const pendingCfOrderIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const onPageHide = () => {
+      const orderId = pendingCfOrderIdRef.current;
+      if (!orderId || typeof navigator === "undefined" || !navigator.sendBeacon) {
+        return;
+      }
+      const blob = new Blob(
+        [
+          JSON.stringify({
+            orderId,
+            status: "INCOMPLETE",
+            reason: "Customer closed checkout page before payment completed",
+          }),
+        ],
+        { type: "application/json" }
+      );
+      navigator.sendBeacon("/api/payments/cashfree/abandon", blob);
+      pendingCfOrderIdRef.current = null;
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, []);
 
   useEffect(() => {
     if (!activeCustomer) return;
@@ -157,6 +181,7 @@ export default function CheckoutPage() {
         customerPhone: phone.trim(),
         address: chosenAddress,
       });
+      pendingCfOrderIdRef.current = session.orderId;
 
       const cashfree = window.Cashfree({ mode: "production" });
       const result = await cashfree.checkout({
@@ -165,11 +190,13 @@ export default function CheckoutPage() {
       });
 
       if (result?.redirect) {
-        // Browser will redirect to return_url (/order-success?order_id=...)
+        // Redirecting to return_url (/order-success?order_id=...)
+        pendingCfOrderIdRef.current = null;
         return;
       }
 
       if (result?.paymentDetails) {
+        pendingCfOrderIdRef.current = null;
         const verified = await verifyCashfreeOrder(session.orderId);
         if (verified.status === "PAID" && verified.order) {
           router.push(
@@ -188,6 +215,7 @@ export default function CheckoutPage() {
       }
 
       // Modal dismissed / failed client-side without completion -> verify & notify Admin
+      pendingCfOrderIdRef.current = null;
       const errMsg =
         result?.error?.message ||
         "Payment was closed before completion. You can retry safely below.";

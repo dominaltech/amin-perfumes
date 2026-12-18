@@ -195,11 +195,46 @@ export async function POST(req: NextRequest) {
       notifiedStartedAt: nowIso,
     });
 
+    const addrParts = [
+      body.address.line1?.trim(),
+      body.address.line2?.trim(),
+      body.address.city?.trim(),
+      body.address.state?.trim(),
+      normalizedPin,
+    ].filter(Boolean);
+    const fullAddress = addrParts.join(", ");
+
+    const reqVariantIds = Array.from(
+      new Set((body.items ?? []).map((i) => i.variantId).filter(Boolean))
+    );
+    let itemsSummary = `${body.items.length} item(s)`;
+    if (reqVariantIds.length > 0) {
+      const { data: vRows } = await sb
+        .from("Variant")
+        .select("id, mlSize, product:Product(name)")
+        .in("id", reqVariantIds);
+      const vMap = new Map<string, { name: string; ml: string }>();
+      for (const v of vRows ?? []) {
+        const prod = v.product as { name?: string } | null;
+        vMap.set(String(v.id), {
+          name: prod?.name || "Fragrance",
+          ml: String(v.mlSize || ""),
+        });
+      }
+      const parts = (body.items ?? []).map((it) => {
+        const meta = vMap.get(it.variantId);
+        return meta
+          ? `${meta.name} (${meta.ml}) x${it.qty}`
+          : `Item x${it.qty}`;
+      });
+      if (parts.length > 0) itemsSummary = parts.join(", ");
+    }
+
     const amountRs = paiseToRupees(quote.totalPaise);
     await notifyAdminPaymentEvent({
       type: "PAYMENT_STARTED",
-      title: `Payment Started — ₹${amountRs.toLocaleString("en-IN")}`,
-      body: `${body.customerName.trim()} (${cleanPhone}) started Cashfree checkout (${body.items.length} item(s)).`,
+      title: `Payment Pending — ₹${amountRs.toLocaleString("en-IN")}`,
+      body: `${body.customerName.trim()} (+91 ${cleanPhone}) opened checkout • ${itemsSummary} • Address: ${fullAddress}`,
       url: "/orders",
       cashfreeOrderId,
       customerName: body.customerName.trim(),
