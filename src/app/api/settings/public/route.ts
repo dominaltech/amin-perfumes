@@ -8,7 +8,7 @@ export async function GET() {
     const settings = await getPublicSettings();
     return NextResponse.json(settings, {
       headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+        "Cache-Control": "no-store",
       },
     });
   } catch (err) {

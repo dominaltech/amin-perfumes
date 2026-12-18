@@ -120,6 +120,7 @@ export async function computeOrderQuote(
   const settings = await getPublicSettings();
   const afterDiscount = Math.max(0, subtotalPaise - discountPaise);
   const deliveryPaise =
+    settings.freeDeliveryAbove > 0 &&
     afterDiscount >= rupeesToPaise(settings.freeDeliveryAbove)
       ? 0
       : rupeesToPaise(settings.deliveryCharge);

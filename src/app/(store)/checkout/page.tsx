@@ -122,7 +122,9 @@ export default function CheckoutPage() {
       : appliedCoupon.value
     : 0;
   const delivery =
-    cartSubtotal === 0 || cartSubtotal - discount >= settings.freeDeliveryAbove
+    cartSubtotal === 0 ||
+    (settings.freeDeliveryAbove > 0 &&
+      cartSubtotal - discount >= settings.freeDeliveryAbove)
       ? 0
       : settings.deliveryCharge;
   const total = Math.max(0, cartSubtotal - discount + delivery);

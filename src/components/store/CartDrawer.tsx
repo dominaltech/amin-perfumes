@@ -39,18 +39,22 @@ export function CartDrawer() {
 
   if (!cartDrawerOpen) return null;
 
-  const remainingForFree = Math.max(0, settings.freeDeliveryAbove - cartSubtotal);
-  const progressPct = Math.min(
-    100,
-    Math.round((cartSubtotal / settings.freeDeliveryAbove) * 100)
-  );
+  const hasFreeThreshold = settings.freeDeliveryAbove > 0;
+  const remainingForFree = hasFreeThreshold
+    ? Math.max(0, settings.freeDeliveryAbove - cartSubtotal)
+    : 0;
+  const progressPct = hasFreeThreshold
+    ? Math.min(100, Math.round((cartSubtotal / settings.freeDeliveryAbove) * 100))
+    : 100;
   const discountAmount = appliedCoupon
     ? appliedCoupon.type === "PERCENT"
       ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
       : appliedCoupon.value
     : 0;
   const delivery =
-    cartSubtotal === 0 || cartSubtotal - discountAmount >= settings.freeDeliveryAbove
+    cartSubtotal === 0 ||
+    (hasFreeThreshold &&
+      cartSubtotal - discountAmount >= settings.freeDeliveryAbove)
       ? 0
       : settings.deliveryCharge;
   const grandTotal = Math.max(0, cartSubtotal - discountAmount + delivery);
@@ -88,7 +92,23 @@ export function CartDrawer() {
         <div className="bg-[#F9F6F0] px-6 py-3 border-b border-[#E5DFD3]">
           <div className="flex items-center gap-2 text-xs font-medium text-[#654D3E]">
             <Truck className="h-4 w-4 text-[#654D3E]" />
-            {remainingForFree === 0 ? (
+            {!hasFreeThreshold ? (
+              <span>
+                {settings.deliveryCharge <= 0 ? (
+                  <strong className="text-[#654D3E]">
+                    Complimentary Delivery on all orders
+                  </strong>
+                ) : (
+                  <>
+                    Standard Delivery:{" "}
+                    <strong className="text-[#654D3E]">
+                      {formatINR(settings.deliveryCharge)}
+                    </strong>{" "}
+                    on all orders
+                  </>
+                )}
+              </span>
+            ) : remainingForFree === 0 ? (
               <span>
                 <strong className="text-[#654D3E]">Complimentary Express Delivery</strong> unlocked
               </span>
@@ -98,12 +118,14 @@ export function CartDrawer() {
               </span>
             )}
           </div>
-          <div className="mt-2 h-1 w-full overflow-hidden bg-[#E5DFD3]">
-            <div
-              className="h-full bg-[#654D3E] transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
+          {hasFreeThreshold && (
+            <div className="mt-2 h-1 w-full overflow-hidden bg-[#E5DFD3]">
+              <div
+                className="h-full bg-[#654D3E] transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4">
