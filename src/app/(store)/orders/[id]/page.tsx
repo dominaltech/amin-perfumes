@@ -159,9 +159,22 @@ export default function OrderDetailPage({
                       {step.timestamp && (
                         <p className="text-xs text-neutral-500">{step.timestamp}</p>
                       )}
-                      {step.note && (
-                        <p className="text-[11px] text-[#B88933]">{step.note}</p>
-                      )}
+                      {step.note &&
+                        (order.trackingUrl &&
+                        step.note.toUpperCase().includes("AWB") ? (
+                          <a
+                            href={order.trackingUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#B88933] underline-offset-2 hover:underline"
+                          >
+                            {step.note} <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        ) : (
+                          <p className="text-[11px] text-[#B88933]">
+                            {step.note}
+                          </p>
+                        ))}
                     </div>
                   </div>
                 ))}
@@ -225,7 +238,19 @@ export default function OrderDetailPage({
                         AWB Tracking No.
                       </p>
                       <p className="mt-1 font-mono font-semibold text-[#141414]">
-                        {order.awbCode || "Assigning soon"}
+                        {order.awbCode && order.trackingUrl ? (
+                          <a
+                            href={order.trackingUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 underline-offset-2 hover:text-[#B88933] hover:underline"
+                          >
+                            {order.awbCode}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          order.awbCode || "Assigning soon"
+                        )}
                       </p>
                     </div>
                     <div className="border border-[#F4EFE6] bg-[#FAF8F4] p-3">
