@@ -1,5 +1,9 @@
 import crypto from "crypto";
-import { paiseToRupees, serializeOrderRow } from "./domain";
+import { paiseToRupees, rupeesToPaise, serializeOrderRow } from "./domain";
+import {
+  createShipprimeOrderForOrder,
+  getShipprimeRuntimeConfig,
+} from "./shipprime";
 import { getSupabaseAdmin } from "./supabase";
 import { notifyAdminPaymentEvent } from "./web-push";
 
@@ -214,6 +218,60 @@ export async function completeCashfreePaidOrder(params: {
       updatedAt: new Date().toISOString(),
     })
     .eq("id", session.id);
+
+  // Persist quoted parcel dimensions & courier metadata, then auto-create ShipPrime order
+  const shippingQuote = (session.shippingQuote ?? null) as {
+    courierName?: string | null;
+    zone?: string | null;
+    deliveryRupees?: number | null;
+    estimatedDelivery?: string | null;
+    parcel?: {
+      weightKg?: number;
+      lengthCm?: number;
+      breadthCm?: number;
+      heightCm?: number;
+    };
+  } | null;
+
+  if (shippingQuote) {
+    await sb
+      .from("Order")
+      .update({
+        shippingProvider: "SHIPPRIME",
+        courierName: shippingQuote.courierName ?? null,
+        shipprimeZone: shippingQuote.zone ?? null,
+        shippingRatePaise:
+          shippingQuote.deliveryRupees != null
+            ? rupeesToPaise(shippingQuote.deliveryRupees)
+            : session.deliveryPaise,
+        estimatedDelivery: shippingQuote.estimatedDelivery ?? null,
+        packageWeightKg: shippingQuote.parcel?.weightKg ?? null,
+        packageLengthCm: shippingQuote.parcel?.lengthCm ?? null,
+        packageBreadthCm: shippingQuote.parcel?.breadthCm ?? null,
+        packageHeightCm: shippingQuote.parcel?.heightCm ?? null,
+      })
+      .eq("id", String(orderId));
+  }
+
+  const spCfg = await getShipprimeRuntimeConfig();
+  if (spCfg.autoCreateOrder && spCfg.configured) {
+    try {
+      await createShipprimeOrderForOrder(String(orderId));
+    } catch (spErr) {
+      const spMsg =
+        spErr instanceof Error ? spErr.message : "ShipPrime auto-sync failed";
+      await notifyAdminPaymentEvent({
+        type: "SHIPPING_ALERT",
+        title: `ShipPrime Auto-Sync Failed — ${session.customerName}`,
+        body: `Order paid (₹${paiseToRupees(Number(session.totalPaise)).toLocaleString("en-IN")}), but ShipPrime order sync failed: ${spMsg}. Open Orders to retry.`,
+        url: "/orders",
+        orderId: String(orderId),
+        customerName: session.customerName,
+        customerPhone: session.customerPhone,
+        amountPaise: Number(session.totalPaise),
+      });
+    }
+  }
 
   const { data: orderRow } = await sb
     .from("Order")

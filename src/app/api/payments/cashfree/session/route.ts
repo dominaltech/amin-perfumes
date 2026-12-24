@@ -77,7 +77,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const quote = await computeOrderQuote(body.items ?? [], body.couponCode);
+    const quote = await computeOrderQuote(body.items ?? [], body.couponCode, {
+      pincode: cleanPin,
+      state: body.address.state,
+      checkServiceability: true,
+    });
     const sb = getSupabaseAdmin();
     const finalCustomerId = customerId;
 
@@ -191,6 +195,7 @@ export async function POST(req: NextRequest) {
       discountPaise: quote.discountPaise,
       deliveryPaise: quote.deliveryPaise,
       totalPaise: quote.totalPaise,
+      shippingQuote: quote.shippingQuote ?? null,
       status: "STARTED",
       notifiedStartedAt: nowIso,
     });
@@ -248,6 +253,8 @@ export async function POST(req: NextRequest) {
       paymentSessionId: cfData.payment_session_id,
       mode: cf.mode,
       amountPaise: quote.totalPaise,
+      deliveryPaise: quote.deliveryPaise,
+      shippingQuote: quote.shippingQuote,
     });
   } catch (err) {
     return NextResponse.json(

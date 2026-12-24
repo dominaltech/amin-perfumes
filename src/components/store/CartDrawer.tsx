@@ -39,24 +39,12 @@ export function CartDrawer() {
 
   if (!cartDrawerOpen) return null;
 
-  const hasFreeThreshold = settings.freeDeliveryAbove > 0;
-  const remainingForFree = hasFreeThreshold
-    ? Math.max(0, settings.freeDeliveryAbove - cartSubtotal)
-    : 0;
-  const progressPct = hasFreeThreshold
-    ? Math.min(100, Math.round((cartSubtotal / settings.freeDeliveryAbove) * 100))
-    : 100;
   const discountAmount = appliedCoupon
     ? appliedCoupon.type === "PERCENT"
       ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
-      : appliedCoupon.value
+      : Math.min(cartSubtotal, appliedCoupon.value)
     : 0;
-  const delivery =
-    cartSubtotal === 0 ||
-    (hasFreeThreshold &&
-      cartSubtotal - discountAmount >= settings.freeDeliveryAbove)
-      ? 0
-      : settings.deliveryCharge;
+  const delivery = cartSubtotal === 0 ? 0 : settings.deliveryCharge;
   const grandTotal = Math.max(0, cartSubtotal - discountAmount + delivery);
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
@@ -92,40 +80,26 @@ export function CartDrawer() {
         <div className="bg-[#F9F6F0] px-6 py-3 border-b border-[#E5DFD3]">
           <div className="flex items-center gap-2 text-xs font-medium text-[#654D3E]">
             <Truck className="h-4 w-4 text-[#654D3E]" />
-            {!hasFreeThreshold ? (
-              <span>
-                {settings.deliveryCharge <= 0 ? (
+            <span>
+              {settings.shipprimeLiveRatesEnabled ? (
+                <strong className="text-[#654D3E]">
+                  Live Courier Rates at Checkout
+                </strong>
+              ) : settings.deliveryCharge <= 0 ? (
+                <strong className="text-[#654D3E]">
+                  Complimentary Delivery on all orders
+                </strong>
+              ) : (
+                <>
+                  Standard Delivery:{" "}
                   <strong className="text-[#654D3E]">
-                    Complimentary Delivery on all orders
-                  </strong>
-                ) : (
-                  <>
-                    Standard Delivery:{" "}
-                    <strong className="text-[#654D3E]">
-                      {formatINR(settings.deliveryCharge)}
-                    </strong>{" "}
-                    on all orders
-                  </>
-                )}
-              </span>
-            ) : remainingForFree === 0 ? (
-              <span>
-                <strong className="text-[#654D3E]">Complimentary Express Delivery</strong> unlocked
-              </span>
-            ) : (
-              <span>
-                Add <strong>{formatINR(remainingForFree)}</strong> more for Free Delivery
-              </span>
-            )}
+                    {formatINR(settings.deliveryCharge)}
+                  </strong>{" "}
+                  on all orders
+                </>
+              )}
+            </span>
           </div>
-          {hasFreeThreshold && (
-            <div className="mt-2 h-1 w-full overflow-hidden bg-[#E5DFD3]">
-              <div
-                className="h-full bg-[#654D3E] transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          )}
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4">
@@ -231,14 +205,23 @@ export function CartDrawer() {
                 <Tag className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#654D3E]" />
                 <input
                   type="text"
-                  value={couponInput}
+                  readOnly={Boolean(appliedCoupon)}
+                  value={appliedCoupon ? appliedCoupon.code : couponInput}
                   onChange={(e) => setCouponInput(e.target.value)}
-                  placeholder="Promo code (try AMIN10)"
-                  className="w-full border border-[#E5DFD3] bg-white py-2 pl-8 pr-3 text-xs uppercase tracking-wider outline-none focus:border-[#654D3E]"
+                  placeholder="Enter coupon for discount"
+                  className={`w-full border border-[#E5DFD3] py-2 pl-8 pr-3 text-xs uppercase tracking-wider outline-none placeholder:normal-case placeholder:tracking-normal ${
+                    appliedCoupon
+                      ? "bg-[#FAF8F4] font-semibold text-[#654D3E]"
+                      : "bg-white focus:border-[#654D3E]"
+                  }`}
                 />
               </div>
-              <button type="submit" className="btn-ajmal-outline bg-white px-4 py-2">
-                Apply
+              <button
+                type="submit"
+                disabled={Boolean(appliedCoupon) || !couponInput.trim()}
+                className="btn-ajmal-outline bg-white px-4 py-2 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {appliedCoupon ? "Applied" : "Apply"}
               </button>
             </form>
             {couponMsg && (
@@ -251,7 +234,11 @@ export function CartDrawer() {
                 </span>
                 <button
                   type="button"
-                  onClick={clearCoupon}
+                  onClick={() => {
+                    clearCoupon();
+                    setCouponInput("");
+                    setCouponMsg(null);
+                  }}
                   className="text-[11px] underline text-neutral-600"
                 >
                   Remove
@@ -267,12 +254,22 @@ export function CartDrawer() {
               <div className="flex justify-between">
                 <span>Shipping</span>
                 <span className="font-semibold text-[#654D3E]">
-                  {delivery === 0 ? "FREE" : formatINR(delivery)}
+                  {cartSubtotal === 0
+                    ? "—"
+                    : settings.shipprimeLiveRatesEnabled
+                    ? "Calculated at checkout"
+                    : delivery === 0
+                    ? "FREE"
+                    : formatINR(delivery)}
                 </span>
               </div>
               <div className="flex justify-between border-t border-[#E5DFD3] pt-2 text-sm font-bold text-[#654D3E]">
                 <span>Estimated Total</span>
-                <span>{formatINR(grandTotal)}</span>
+                <span>
+                  {settings.shipprimeLiveRatesEnabled && delivery > 0
+                    ? formatINR(Math.max(0, cartSubtotal - discountAmount))
+                    : formatINR(grandTotal)}
+                </span>
               </div>
             </div>
 

@@ -48,7 +48,7 @@ const DEFAULT_PUBLIC_SETTINGS: ShopSettings = {
   invoiceFooter:
     "Thank you for choosing AMIN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",
   deliveryCharge: 99,
-  freeDeliveryAbove: 999,
+  freeDeliveryAbove: 0,
   lowStockDefault: 8,
   helperCanDiscount: false,
 };
@@ -128,6 +128,7 @@ interface AppStateContextValue {
     order?: OnlineOrder;
   }>;
 
+  refreshOrderTracking: (orderId: string, force?: boolean) => Promise<OnlineOrder | null>;
   refreshStore: () => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -553,6 +554,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       return res;
     };
 
+  const refreshOrderTracking = useCallback(
+    async (orderId: string, force = false): Promise<OnlineOrder | null> => {
+      try {
+        const updated = await storeFetch<OnlineOrder>(
+          `/orders/${orderId}/tracking${force ? "?refresh=1" : ""}`,
+          { cache: "no-store" }
+        );
+        setOrders((prev) =>
+          prev.map((o) => (o.id === updated.id ? updated : o))
+        );
+        return updated;
+      } catch {
+        return null;
+      }
+    },
+    []
+  );
+
   return (
     <AppStateContext.Provider
       value={{
@@ -587,6 +606,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         createCashfreeSession,
         verifyCashfreeOrder,
         reportCashfreeIncomplete,
+        refreshOrderTracking,
         refreshStore,
         toastMessage,
         showToast,

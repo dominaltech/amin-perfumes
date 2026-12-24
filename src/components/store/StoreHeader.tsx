@@ -206,7 +206,7 @@ export function StoreHeader() {
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <span className="hidden md:inline text-[10.5px] font-medium text-neutral-500">
-            Free Express Delivery Above ₹999
+            Pan-India Express Shipping
           </span>
           <p className="mx-auto text-center font-medium truncate">
             <span className="text-[#8C705F]">✦</span> Loved. Rated. Repeated.{" "}

@@ -196,7 +196,8 @@ export async function notifyAdminPaymentEvent(params: {
     | "PAYMENT_STARTED"
     | "PAYMENT_INCOMPLETE"
     | "PAYMENT_FAILED"
-    | "PAYMENT_PAID";
+    | "PAYMENT_PAID"
+    | "SHIPPING_ALERT";
   title: string;
   body: string;
   url?: string;

@@ -28,14 +28,9 @@ export default function CartPage() {
   const discount = appliedCoupon
     ? appliedCoupon.type === "PERCENT"
       ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
-      : appliedCoupon.value
+      : Math.min(cartSubtotal, appliedCoupon.value)
     : 0;
-  const delivery =
-    cartSubtotal === 0 ||
-    (settings.freeDeliveryAbove > 0 &&
-      cartSubtotal - discount >= settings.freeDeliveryAbove)
-      ? 0
-      : settings.deliveryCharge;
+  const delivery = cartSubtotal === 0 ? 0 : settings.deliveryCharge;
   const total = Math.max(0, cartSubtotal - discount + delivery);
 
   const handleCoupon = async (e: React.FormEvent) => {
@@ -157,17 +152,23 @@ export default function CartPage() {
                   <Tag className="absolute left-3 top-3 h-3.5 w-3.5 text-[#B88933]" />
                   <input
                     type="text"
-                    value={couponCode}
+                    readOnly={Boolean(appliedCoupon)}
+                    value={appliedCoupon ? appliedCoupon.code : couponCode}
                     onChange={(e) => setCouponCode(e.target.value)}
-                    placeholder="AMIN10 or OUD500"
-                    className="w-full border border-[#E8E2D7] bg-white py-2.5 pl-9 pr-3 text-xs uppercase outline-none focus:border-[#B88933]"
+                    placeholder="Enter coupon for discount"
+                    className={`w-full border border-[#E8E2D7] py-2.5 pl-9 pr-3 text-xs uppercase outline-none placeholder:normal-case ${
+                      appliedCoupon
+                        ? "bg-[#FAF8F4] font-semibold text-[#654D3E]"
+                        : "bg-white focus:border-[#B88933]"
+                    }`}
                   />
                 </div>
                 <button
                   type="submit"
-                  className="btn-ajmal-dark px-5"
+                  disabled={Boolean(appliedCoupon) || !couponCode.trim()}
+                  className="btn-ajmal-dark px-5 disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  Apply
+                  {appliedCoupon ? "Applied" : "Apply"}
                 </button>
               </form>
               {couponFeedback && (
@@ -180,7 +181,11 @@ export default function CartPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={clearCoupon}
+                    onClick={() => {
+                      clearCoupon();
+                      setCouponCode("");
+                      setCouponFeedback(null);
+                    }}
                     className="underline text-neutral-600"
                   >
                     Remove
@@ -202,12 +207,26 @@ export default function CartPage() {
                 <div className="flex justify-between text-neutral-600">
                   <span>Delivery</span>
                   <span className="font-medium text-[#141414]">
-                    {delivery === 0 ? "FREE" : formatINR(delivery)}
+                    {cartSubtotal === 0
+                      ? "—"
+                      : settings.shipprimeLiveRatesEnabled
+                      ? "Calculated at checkout"
+                      : delivery === 0
+                      ? "FREE"
+                      : formatINR(delivery)}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-[#E8E2D7] pt-3 text-base font-bold">
-                  <span>Total (INR)</span>
-                  <span>{formatINR(total)}</span>
+                  <span>
+                    {settings.shipprimeLiveRatesEnabled && delivery > 0
+                      ? "Subtotal (before shipping)"
+                      : "Total (INR)"}
+                  </span>
+                  <span>
+                    {settings.shipprimeLiveRatesEnabled && delivery > 0
+                      ? formatINR(Math.max(0, cartSubtotal - discount))
+                      : formatINR(total)}
+                  </span>
                 </div>
               </div>
 

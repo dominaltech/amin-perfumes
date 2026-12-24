@@ -56,6 +56,11 @@ export async function GET() {
           stock: v.stock,
           sku: v.sku,
           lowStockThreshold: v.lowStockThreshold,
+          weightGrams:
+            v.weightGrams != null ? Number(v.weightGrams) : null,
+          lengthCm: v.lengthCm != null ? Number(v.lengthCm) : null,
+          breadthCm: v.breadthCm != null ? Number(v.breadthCm) : null,
+          heightCm: v.heightCm != null ? Number(v.heightCm) : null,
         })),
       };
     });

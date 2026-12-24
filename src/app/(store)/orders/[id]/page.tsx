@@ -1,17 +1,19 @@
 "use client";
 
-import React, { use } from "react";
+import React, { use, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Circle,
+  ExternalLink,
   MapPin,
   Package,
   Printer,
   RefreshCw,
   ShieldCheck,
+  Truck,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
@@ -23,8 +25,27 @@ export default function OrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { orders } = useAppState();
+  const { orders, refreshOrderTracking } = useAppState();
   const order = orders.find((o) => o.id === id) ?? orders[0];
+  const [refreshingTrack, setRefreshingTrack] = useState(false);
+  const trackOrderId = order?.id;
+  const trackHasShipment = Boolean(order?.awbCode || order?.shipprimeOrderId);
+  const trackIsAttempt = order?.isIncompleteAttempt;
+
+  useEffect(() => {
+    if (!trackOrderId || trackIsAttempt || !trackHasShipment) return;
+    void refreshOrderTracking(trackOrderId, false);
+  }, [trackOrderId, trackHasShipment, trackIsAttempt, refreshOrderTracking]);
+
+  const handleRefreshTracking = async () => {
+    if (!order) return;
+    setRefreshingTrack(true);
+    try {
+      await refreshOrderTracking(order.id, true);
+    } finally {
+      setRefreshingTrack(false);
+    }
+  };
 
   if (!order) {
     return (
@@ -146,6 +167,111 @@ export default function OrderDetailPage({
                 ))}
               </div>
             </section>
+
+            {/* ShipPrime Courier & Live Tracking */}
+            {!order.isIncompleteAttempt &&
+              (order.awbCode ||
+                order.courierName ||
+                order.shipprimeStatus ||
+                order.shipprimeOrderId) && (
+                <section className="border border-[#E8E2D7] bg-white p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F4EFE6] pb-3">
+                    <div className="flex items-center gap-2">
+                      <Truck className="h-4 w-4 text-[#B88933]" />
+                      <h2 className="font-serif text-xl font-semibold">
+                        Courier &amp; Live Tracking
+                      </h2>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {(order.awbCode || order.shipprimeOrderId) && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRefreshTracking()}
+                          disabled={refreshingTrack}
+                          className="no-print inline-flex items-center gap-1.5 border border-[#E8E2D7] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider hover:border-[#B88933] disabled:opacity-60"
+                        >
+                          <RefreshCw
+                            className={`h-3 w-3 ${
+                              refreshingTrack ? "animate-spin" : ""
+                            }`}
+                          />
+                          Refresh
+                        </button>
+                      )}
+                      {order.trackingUrl && (
+                        <a
+                          href={order.trackingUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="no-print inline-flex items-center gap-1.5 bg-[#141414] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#D6B166] hover:bg-[#B88933] hover:text-white"
+                        >
+                          Track Link <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
+                    <div className="border border-[#F4EFE6] bg-[#FAF8F4] p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                        Courier Partner
+                      </p>
+                      <p className="mt-1 font-semibold text-[#141414]">
+                        {order.courierName || "Standard Courier"}
+                      </p>
+                    </div>
+                    <div className="border border-[#F4EFE6] bg-[#FAF8F4] p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                        AWB Tracking No.
+                      </p>
+                      <p className="mt-1 font-mono font-semibold text-[#141414]">
+                        {order.awbCode || "Assigning soon"}
+                      </p>
+                    </div>
+                    <div className="border border-[#F4EFE6] bg-[#FAF8F4] p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                        Shipment Status
+                      </p>
+                      <p className="mt-1 font-semibold text-[#B88933]">
+                        {order.shipprimeStatus || order.orderStatus}
+                        {order.estimatedDelivery
+                          ? ` • Est. ${order.estimatedDelivery}`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+
+                  {order.trackingEvents && order.trackingEvents.length > 0 && (
+                    <div className="mt-4 space-y-2.5 border-t border-[#F4EFE6] pt-4">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                        Tracking Checkpoints
+                      </p>
+                      <div className="space-y-2">
+                        {order.trackingEvents.map((ev, idx) => (
+                          <div
+                            key={`${ev.date}-${idx}`}
+                            className="flex items-start justify-between gap-3 border-l-2 border-[#C5A059] pl-3 text-xs"
+                          >
+                            <div>
+                              <p className="font-semibold text-[#141414]">
+                                {ev.activity || ev.status}
+                              </p>
+                              {ev.location && (
+                                <p className="text-[11px] text-neutral-500">
+                                  {ev.location}
+                                </p>
+                              )}
+                            </div>
+                            <span className="shrink-0 font-mono text-[10px] text-neutral-400">
+                              {ev.date}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
 
             {/* Items */}
             <section className="border border-[#E8E2D7] p-6">

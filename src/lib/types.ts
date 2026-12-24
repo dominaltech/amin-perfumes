@@ -25,6 +25,10 @@ export interface ProductVariant {
   stock: number;
   sku: string;
   lowStockThreshold: number;
+  weightGrams?: number | null;
+  lengthCm?: number | null;
+  breadthCm?: number | null;
+  heightCm?: number | null;
 }
 
 export interface Product {
@@ -109,6 +113,13 @@ export interface OrderTimelineStep {
   completed: boolean;
 }
 
+export interface TrackingCheckpoint {
+  date: string;
+  status: string;
+  activity: string;
+  location: string;
+}
+
 export interface OnlineOrder {
   id: string;
   orderNo: string;
@@ -131,6 +142,15 @@ export interface OnlineOrder {
   isIncompleteAttempt?: boolean;
   attemptStatus?: "STARTED" | "INCOMPLETE" | "FAILED";
   failureReason?: string;
+  shippingProvider?: string | null;
+  shipprimeOrderId?: number | null;
+  awbCode?: string | null;
+  courierName?: string | null;
+  shipprimeStatus?: string | null;
+  shipprimeZone?: string | null;
+  estimatedDelivery?: string | null;
+  trackingUrl?: string | null;
+  trackingEvents?: TrackingCheckpoint[];
 }
 
 export type OfflinePaymentMode = "CASH" | "UPI" | "CARD";
@@ -226,4 +246,13 @@ export interface ShopSettings {
   freeDeliveryAbove: number;
   lowStockDefault: number;
   helperCanDiscount: boolean;
+  shipprimeLiveRatesEnabled?: boolean;
+  shipprimeAutoCreateOrder?: boolean;
+  shipprimeAutoPack?: boolean;
+  shipprimePreferredTpls?: string[];
+  shipprimePickupPincode?: string;
+  shipprimeDefaultWeightGrams?: number;
+  shipprimeDefaultLengthCm?: number;
+  shipprimeDefaultBreadthCm?: number;
+  shipprimeDefaultHeightCm?: number;
 }
