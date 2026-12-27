@@ -73,10 +73,16 @@ export default function CheckoutPage() {
     createCashfreeSession,
     verifyCashfreeOrder,
     reportCashfreeIncomplete,
+    clearCart,
     showToast,
   } = useAppState();
 
-  const [name, setName] = useState(activeCustomer?.name ?? "");
+  const [name, setName] = useState(
+    activeCustomer?.name &&
+      activeCustomer.name.trim().toLowerCase() !== "customer"
+      ? activeCustomer.name
+      : ""
+  );
   const [phone, setPhone] = useState(activeCustomer?.phone ?? "");
 
   const existingAddresses = activeCustomer?.addresses ?? [];
@@ -165,6 +171,12 @@ export default function CheckoutPage() {
     );
   };
   const initializedAddressRef = useRef(false);
+  const initializedIdentityRef = useRef(false);
+  const [codSuccessOrder, setCodSuccessOrder] = useState<{
+    orderId: string;
+    orderNo: string;
+    total: number;
+  } | null>(null);
   const autoLookupPinRef = useRef<string>("");
   const [quoteState, setQuoteState] = useState<{
     key: string;
@@ -202,8 +214,14 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!activeCustomer) return;
-    if (!name && activeCustomer.name) setName(activeCustomer.name);
-    if (!phone && activeCustomer.phone) setPhone(activeCustomer.phone);
+    if (!initializedIdentityRef.current) {
+      initializedIdentityRef.current = true;
+      const savedName = (activeCustomer.name ?? "").trim();
+      if (savedName && savedName.toLowerCase() !== "customer") {
+        setName(savedName);
+      }
+      if (activeCustomer.phone) setPhone(activeCustomer.phone);
+    }
     if (
       !initializedAddressRef.current &&
       selectedAddressId === "new" &&
@@ -216,7 +234,7 @@ export default function CheckoutPage() {
         activeCustomer.addresses[0];
       if (def) setSelectedAddressId(def.id);
     }
-  }, [activeCustomer, line1, name, phone, selectedAddressId]);
+  }, [activeCustomer, line1, selectedAddressId]);
 
   const couponEligible =
     Boolean(appliedCoupon) &&
@@ -482,8 +500,13 @@ export default function CheckoutPage() {
           },
           true
         );
+        clearCart();
+        setCodSuccessOrder({
+          orderId: res.orderId,
+          orderNo: res.orderNo,
+          total: res.total,
+        });
         showToast(`COD Order ${res.orderNo} confirmed!`);
-        window.location.href = `/orders/${res.orderId}`;
         return;
       }
 
@@ -1156,6 +1179,43 @@ export default function CheckoutPage() {
           </aside>
         </form>
       </div>
+
+      {codSuccessOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[#E8E2D7] bg-white p-6 text-center shadow-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-7 w-7" />
+            </div>
+            <h2 className="mt-3 font-serif text-2xl font-semibold text-[#141414]">
+              Order Placed!
+            </h2>
+            <p className="mt-1 text-xs text-neutral-500">
+              COD Order{" "}
+              <span className="font-semibold text-[#141414]">
+                {codSuccessOrder.orderNo}
+              </span>{" "}
+              ({formatINR(codSuccessOrder.total)}) has been confirmed.
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = `/orders/${codSuccessOrder.orderId}`;
+                }}
+                className="btn-ajmal-dark w-full py-3"
+              >
+                View My Order
+              </button>
+              <Link
+                href="/"
+                className="w-full border border-[#E8E2D7] py-2.5 text-xs font-semibold uppercase tracking-wider text-[#141414] hover:border-[#B88933]"
+              >
+                Go to Home
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

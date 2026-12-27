@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { MapPin, Package, User } from "lucide-react";
+import { Home, MapPin, Package, User } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 
 export function AccountTabs({
@@ -30,6 +30,12 @@ export function AccountTabs({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 border border-[#E8E2D7] bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wider text-[#141414] hover:border-[#B88933]"
+          >
+            <Home className="h-3.5 w-3.5" /> Go to Home
+          </Link>
           <Link
             href="/orders"
             className={`inline-flex items-center gap-1.5 border px-4 py-2 text-xs font-semibold uppercase tracking-wider ${

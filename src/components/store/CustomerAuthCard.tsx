@@ -190,19 +190,83 @@ export function CustomerAuthCard({
           <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
             Date of Birth (Password) *
           </label>
-          <div className="relative mt-1.5">
-            <Calendar className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#B88933]" />
-            <input
-              type="date"
+          <div className="mt-1.5 grid grid-cols-3 gap-2">
+            <select
               required
-              max={new Date().toISOString().split("T")[0]}
-              value={dob}
-              onChange={(e) => setDob(e.target.value)}
-              className="w-full cursor-pointer border border-[#E8E2D7] bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[#B88933] [color-scheme:light]"
-            />
+              aria-label="Birth Day"
+              value={dob ? dob.split("-")[2] || "" : ""}
+              onChange={(e) => {
+                const parts = dob ? dob.split("-") : ["", "", ""];
+                setDob(`${parts[0] || ""}-${parts[1] || ""}-${e.target.value}`);
+              }}
+              className="w-full border border-[#E8E2D7] bg-white px-2.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
+            >
+              <option value="">Day</option>
+              {Array.from({ length: 31 }, (_, i) => {
+                const d = String(i + 1).padStart(2, "0");
+                return (
+                  <option key={d} value={d}>
+                    {i + 1}
+                  </option>
+                );
+              })}
+            </select>
+            <select
+              required
+              aria-label="Birth Month"
+              value={dob ? dob.split("-")[1] || "" : ""}
+              onChange={(e) => {
+                const parts = dob ? dob.split("-") : ["", "", ""];
+                setDob(`${parts[0] || ""}-${e.target.value}-${parts[2] || ""}`);
+              }}
+              className="w-full border border-[#E8E2D7] bg-white px-2.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
+            >
+              <option value="">Month</option>
+              {[
+                "Jan",
+                "Feb",
+                "Mar",
+                "Apr",
+                "May",
+                "Jun",
+                "Jul",
+                "Aug",
+                "Sep",
+                "Oct",
+                "Nov",
+                "Dec",
+              ].map((m, idx) => {
+                const val = String(idx + 1).padStart(2, "0");
+                return (
+                  <option key={val} value={val}>
+                    {m}
+                  </option>
+                );
+              })}
+            </select>
+            <select
+              required
+              aria-label="Birth Year"
+              value={dob ? dob.split("-")[0] || "" : ""}
+              onChange={(e) => {
+                const parts = dob ? dob.split("-") : ["", "", ""];
+                setDob(`${e.target.value}-${parts[1] || ""}-${parts[2] || ""}`);
+              }}
+              className="w-full border border-[#E8E2D7] bg-white px-2.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
+            >
+              <option value="">Year</option>
+              {Array.from({ length: 85 }, (_, i) => {
+                const y = String(new Date().getFullYear() - i);
+                return (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                );
+              })}
+            </select>
           </div>
           <p className="mt-1 text-[11px] text-neutral-500">
-            Type your Date of Birth or pick it from the calendar.
+            Select your Day, Month, and Year directly.
           </p>
         </div>
 

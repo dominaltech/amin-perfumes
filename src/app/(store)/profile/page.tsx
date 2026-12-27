@@ -89,8 +89,8 @@ export default function ProfilePage() {
                     Boutique Visits
                   </p>
                 </div>
-                <div className="bg-white p-4 border border-[#E8E2D7]">
-                  <p className="font-serif text-2xl font-semibold text-[#B88933]">
+                <div className="bg-white p-3 sm:p-4 border border-[#E8E2D7] min-w-0">
+                  <p className="font-serif text-lg sm:text-2xl font-semibold text-[#B88933] whitespace-nowrap">
                     {formatINR(activeCustomer.totalSpend)}
                   </p>
                   <p className="mt-1 text-[10px] uppercase tracking-wider text-neutral-500">
