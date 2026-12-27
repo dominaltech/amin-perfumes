@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense } from "react";
-import { ShieldCheck, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
 import { CustomerAuthCard } from "@/components/store/CustomerAuthCard";
@@ -43,14 +43,6 @@ export default function ProfilePage() {
                     Mobile Number (Unique ID)
                   </p>
                   <p className="font-semibold">+91 {activeCustomer.phone}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-neutral-500">
-                    6-Digit Security Password
-                  </p>
-                  <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                    <ShieldCheck className="h-4 w-4" /> Encrypted (bcrypt hash — never stored plain)
-                  </p>
                 </div>
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-neutral-500">

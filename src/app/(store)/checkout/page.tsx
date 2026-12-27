@@ -120,37 +120,25 @@ export default function CheckoutPage() {
       async (pos) => {
         try {
           const { latitude, longitude } = pos.coords;
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`
+          const data = await storeFetch<{
+            line1?: string;
+            city?: string;
+            state?: string;
+            pincode?: string;
+          }>(
+            "/location/reverse",
+            {
+              method: "POST",
+              body: JSON.stringify({ lat: latitude, lon: longitude }),
+            },
+            false
           );
-          const data = (await res.json()) as {
-            display_name?: string;
-            address?: Record<string, string | undefined>;
-          };
-          const a = data.address ?? {};
-          const pin = String(a.postcode ?? "")
+          if (data.line1) setLine1(data.line1);
+          if (data.city) setCity(data.city);
+          if (data.state) setStateName(data.state);
+          const pin = String(data.pincode ?? "")
             .replace(/\D/g, "")
             .slice(0, 6);
-          const streetParts = [
-            a.house_number,
-            a.building,
-            a.road,
-            a.neighbourhood,
-            a.suburb,
-          ].filter(Boolean);
-          if (streetParts.length > 0) {
-            setLine1(streetParts.join(", "));
-          } else if (data.display_name) {
-            setLine1(data.display_name.split(",").slice(0, 3).join(",").trim());
-          }
-          if (a.city || a.town || a.village || a.state_district) {
-            setCity(
-              a.city || a.town || a.village || a.state_district || ""
-            );
-          }
-          if (a.state) {
-            setStateName(a.state);
-          }
           if (pin.length === 6) {
             autoLookupPinRef.current = "";
             setPincode(pin);
@@ -583,6 +571,53 @@ export default function CheckoutPage() {
     }
   };
 
+  useEffect(() => {
+    if (!codSuccessOrder) return;
+    const timer = window.setTimeout(() => {
+      window.location.href = `/orders/${codSuccessOrder.orderId}`;
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [codSuccessOrder]);
+
+  if (codSuccessOrder) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="w-full max-w-sm rounded-xl border border-[#E8E2D7] bg-white p-8 text-center shadow-2xl">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+            <CheckCircle2 className="h-10 w-10" />
+          </div>
+          <h2 className="mt-4 font-serif text-2xl font-semibold text-[#141414]">
+            Congratulations!
+          </h2>
+          <p className="mt-1 text-sm font-semibold text-emerald-700">
+            Order Confirmed
+          </p>
+          <p className="mt-2 text-xs text-neutral-600">
+            Order{" "}
+            <span className="font-semibold text-[#141414]">
+              {codSuccessOrder.orderNo}
+            </span>{" "}
+            • {formatINR(codSuccessOrder.total)}
+          </p>
+          <p className="mt-1 text-[11px] text-neutral-500">
+            {new Date().toLocaleString("en-IN", {
+              timeZone: "Asia/Kolkata",
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            })}
+          </p>
+          <p className="mt-4 text-[11px] text-neutral-400">
+            Opening your order details...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (cart.length === 0) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
@@ -684,7 +719,7 @@ export default function CheckoutPage() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Aarav Merchant"
+                    placeholder="Enter your name..."
                     className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
                   />
                 </div>
