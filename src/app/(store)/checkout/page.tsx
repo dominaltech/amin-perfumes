@@ -1214,43 +1214,6 @@ export default function CheckoutPage() {
           </aside>
         </form>
       </div>
-
-      {codSuccessOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-xl border border-[#E8E2D7] bg-white p-6 text-center shadow-2xl">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-              <CheckCircle2 className="h-7 w-7" />
-            </div>
-            <h2 className="mt-3 font-serif text-2xl font-semibold text-[#141414]">
-              Order Placed!
-            </h2>
-            <p className="mt-1 text-xs text-neutral-500">
-              COD Order{" "}
-              <span className="font-semibold text-[#141414]">
-                {codSuccessOrder.orderNo}
-              </span>{" "}
-              ({formatINR(codSuccessOrder.total)}) has been confirmed.
-            </p>
-            <div className="mt-5 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  window.location.href = `/orders/${codSuccessOrder.orderId}`;
-                }}
-                className="btn-ajmal-dark w-full py-3"
-              >
-                View My Order
-              </button>
-              <Link
-                href="/"
-                className="w-full border border-[#E8E2D7] py-2.5 text-xs font-semibold uppercase tracking-wider text-[#141414] hover:border-[#B88933]"
-              >
-                Go to Home
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
