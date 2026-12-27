@@ -234,7 +234,7 @@ export default function CartPage() {
                 type="button"
                 onClick={() => {
                   if (!activeCustomer) {
-                    setAccountPromptOpen(true);
+                    router.push("/login?mode=register&next=/checkout");
                     return;
                   }
                   router.push("/checkout");

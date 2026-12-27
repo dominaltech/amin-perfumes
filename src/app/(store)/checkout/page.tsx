@@ -101,7 +101,71 @@ export default function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [paymentMode, setPaymentMode] = useState<"PREPAID" | "COD">("PREPAID");
   const pendingCfOrderIdRef = useRef<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const handleDetectLocation = () => {
+    if (!navigator.geolocation) {
+      showToast("Live location is not supported by your browser.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`
+          );
+          const data = (await res.json()) as {
+            display_name?: string;
+            address?: Record<string, string | undefined>;
+          };
+          const a = data.address ?? {};
+          const pin = String(a.postcode ?? "")
+            .replace(/\D/g, "")
+            .slice(0, 6);
+          const streetParts = [
+            a.house_number,
+            a.building,
+            a.road,
+            a.neighbourhood,
+            a.suburb,
+          ].filter(Boolean);
+          if (streetParts.length > 0) {
+            setLine1(streetParts.join(", "));
+          } else if (data.display_name) {
+            setLine1(data.display_name.split(",").slice(0, 3).join(",").trim());
+          }
+          if (a.city || a.town || a.village || a.state_district) {
+            setCity(
+              a.city || a.town || a.village || a.state_district || ""
+            );
+          }
+          if (a.state) {
+            setStateName(a.state);
+          }
+          if (pin.length === 6) {
+            autoLookupPinRef.current = "";
+            setPincode(pin);
+            setCommittedNewPin("");
+          }
+          showToast("Live location detected!");
+        } catch {
+          showToast("Could not fetch address from your location.");
+        } finally {
+          setLocating(false);
+        }
+      },
+      () => {
+        setLocating(false);
+        showToast("Location permission denied. Please enter address manually.");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+  const initializedAddressRef = useRef(false);
+  const autoLookupPinRef = useRef<string>("");
   const [quoteState, setQuoteState] = useState<{
     key: string;
     loading: boolean;
@@ -141,10 +205,12 @@ export default function CheckoutPage() {
     if (!name && activeCustomer.name) setName(activeCustomer.name);
     if (!phone && activeCustomer.phone) setPhone(activeCustomer.phone);
     if (
+      !initializedAddressRef.current &&
       selectedAddressId === "new" &&
       activeCustomer.addresses.length > 0 &&
       !line1
     ) {
+      initializedAddressRef.current = true;
       const def =
         activeCustomer.addresses.find((a) => a.isDefault) ??
         activeCustomer.addresses[0];
@@ -300,6 +366,19 @@ export default function CheckoutPage() {
     }
   };
 
+  useEffect(() => {
+    if (
+      isNewAddressMode &&
+      /^\d{6}$/.test(pincode) &&
+      pincode !== committedNewPin &&
+      autoLookupPinRef.current !== pincode &&
+      !savingPin
+    ) {
+      autoLookupPinRef.current = pincode;
+      void handleSavePincode();
+    }
+  });
+
   const quoteLoading =
     savingPin ||
     Boolean(quoteKey && (quoteState.key !== quoteKey || quoteState.loading));
@@ -380,6 +459,34 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
+      const isFullCod =
+        settings.codEnabled !== false &&
+        paymentMode === "COD" &&
+        Number(settings.codAdvanceAmount ?? 0) === 0;
+
+      if (isFullCod) {
+        const res = await storeFetch<{
+          orderId: string;
+          orderNo: string;
+          total: number;
+          paymentMode: string;
+        }>(
+          "/orders/cod",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              items: cart.map((c) => ({ variantId: c.variantId, qty: c.qty })),
+              couponCode: appliedCoupon?.code,
+              address: chosenAddress,
+            }),
+          },
+          true
+        );
+        showToast(`COD Order ${res.orderNo} confirmed!`);
+        window.location.href = `/orders/${res.orderId}`;
+        return;
+      }
+
       const loaded = await loadCashfreeScript();
       if (!loaded || !window.Cashfree) {
         throw new Error("Could not load payment gateway. Please try again.");
@@ -659,11 +766,8 @@ export default function CheckoutPage() {
                             setCommittedNewPin("");
                             setMagicPhase("idle");
                           }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && pincode.length === 6) {
-                            e.preventDefault();
-                            void handleSavePincode();
+                          if (nextPin.length < 6) {
+                            autoLookupPinRef.current = "";
                           }
                         }}
                         placeholder="Enter 6 digit pincode"
@@ -673,30 +777,19 @@ export default function CheckoutPage() {
                             : ""
                         }`}
                       />
-                      <button
-                        type="button"
-                        onClick={() => void handleSavePincode()}
-                        disabled={savingPin || pincode.length < 6}
-                        className="inline-flex shrink-0 items-center gap-1.5 bg-[#654D3E] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition hover:bg-[#4E3B2F] disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        {savingPin ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Saving...
-                          </>
-                        ) : committedNewPin === pincode &&
-                          liveQuote?.serviceable ? (
-                          <>
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Saved
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="h-3.5 w-3.5" />
-                            Save
-                          </>
+                      {savingPin && (
+                        <span className="inline-flex shrink-0 items-center px-3 text-neutral-500">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        </span>
+                      )}
+                      {!savingPin &&
+                        committedNewPin === pincode &&
+                        pincode.length === 6 &&
+                        liveQuote?.serviceable && (
+                          <span className="inline-flex shrink-0 items-center px-3 text-emerald-600">
+                            <CheckCircle2 className="h-4 w-4" />
+                          </span>
                         )}
-                      </button>
                     </div>
                     {incompleteNewPin && (
                       <p className="mt-1 text-[11px] font-medium text-red-600">
@@ -745,7 +838,7 @@ export default function CheckoutPage() {
                       placeholder={
                         magicPhase === "shimmering"
                           ? "Detecting city..."
-                          : "Auto-filled on Save"
+                          : "Auto-filled from Pincode"
                       }
                       className={`mt-1.5 w-full border px-3.5 py-2.5 text-sm outline-none transition-all ${
                         magicPhase === "shimmering"
@@ -777,7 +870,7 @@ export default function CheckoutPage() {
                       placeholder={
                         magicPhase === "shimmering"
                           ? "Detecting state..."
-                          : "Auto-filled on Save"
+                          : "Auto-filled from Pincode"
                       }
                       className={`mt-1.5 w-full border px-3.5 py-2.5 text-sm outline-none transition-all ${
                         pincodeUnserviceable && stateEditedPin === effectivePincode
@@ -791,9 +884,24 @@ export default function CheckoutPage() {
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                      Flat / Building / Street *
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
+                        Flat / Building / Street *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleDetectLocation}
+                        disabled={locating}
+                        className="inline-flex items-center gap-1 rounded border border-[#C5A059] bg-[#FAF8F4] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#8A6421] transition hover:bg-[#F4EFE6] disabled:opacity-50"
+                      >
+                        {locating ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <MapPin className="h-3 w-3" />
+                        )}
+                        {locating ? "Detecting..." : "Use Live Location"}
+                      </button>
+                    </div>
                     <input
                       type="text"
                       required
@@ -907,10 +1015,103 @@ export default function CheckoutPage() {
                       `Delivery is unavailable for pincode ${effectivePincode}.`}
                 </div>
               )}
-              <div className="flex justify-between border-t border-[#E8E2D7] pt-3 text-base font-bold">
-                <span>Payable Total</span>
-                <span>{formatINR(total)}</span>
-              </div>
+              {(() => {
+                const codEnabled = settings.codEnabled !== false;
+                const prepaidPct = Math.max(
+                  0,
+                  Number(settings.prepaidDiscountPercent ?? 0)
+                );
+                const codFee = Math.max(0, Number(settings.codExtraCharge ?? 0));
+                const codAdvance = Math.max(
+                  0,
+                  Number(settings.codAdvanceAmount ?? 0)
+                );
+                const prepaidDiscountAmt = Math.round(
+                  (cartSubtotal * prepaidPct) / 100
+                );
+                const prepaidTotal = Math.max(0, total - prepaidDiscountAmt);
+                const codTotal = total + codFee;
+                const diffAmt = Math.max(0, codTotal - prepaidTotal);
+                const codPayNow =
+                  codAdvance > 0 ? Math.min(codTotal, codAdvance) : 0;
+                const codBalance = Math.max(0, codTotal - codPayNow);
+                const isCod = codEnabled && paymentMode === "COD";
+
+                return (
+                  <>
+                    {codEnabled && (
+                      <div className="space-y-2 border-t border-[#E8E2D7] pt-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-600">
+                          Payment Mode
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setPaymentMode("PREPAID")}
+                          className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                            !isCod
+                              ? "border-[#B88933] bg-[#FAF8F4]"
+                              : "border-[#E8E2D7] bg-white"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-[#141414]">
+                              Prepaid (Online)
+                            </span>
+                            <span className="text-sm font-bold text-[#141414]">
+                              {formatINR(prepaidTotal)}
+                            </span>
+                          </div>
+                          {prepaidPct > 0 && (
+                            <p className="mt-1 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                              Save {prepaidPct}% ({formatINR(prepaidDiscountAmt)}) on Prepaid
+                            </p>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setPaymentMode("COD")}
+                          className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                            isCod
+                              ? "border-[#B88933] bg-[#FAF8F4]"
+                              : "border-[#E8E2D7] bg-white"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-bold text-[#141414]">
+                              Cash on Delivery (COD)
+                            </span>
+                            <span className="text-sm font-bold text-[#141414]">
+                              {formatINR(codTotal)}
+                            </span>
+                          </div>
+                          <div className="mt-1 space-y-0.5 text-[10px] text-neutral-600">
+                            {codFee > 0 && (
+                              <p>Includes {formatINR(codFee)} COD handling fee</p>
+                            )}
+                            {diffAmt > 0 && (
+                              <p className="font-semibold text-amber-700">
+                                {formatINR(diffAmt)} more than Prepaid
+                              </p>
+                            )}
+                            {codAdvance > 0 && (
+                              <p className="font-semibold text-[#141414]">
+                                Pay {formatINR(codPayNow)} online now •{" "}
+                                {formatINR(codBalance)} on delivery
+                              </p>
+                            )}
+                          </div>
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between border-t border-[#E8E2D7] pt-3 text-base font-bold">
+                      <span>{isCod ? "COD Total" : "Payable Total"}</span>
+                      <span>{formatINR(isCod ? codTotal : prepaidTotal)}</span>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             <button
@@ -921,7 +1122,31 @@ export default function CheckoutPage() {
               <CreditCard className="h-4 w-4" />
               {submitting
                 ? "Opening Secure Checkout..."
-                : `Pay ${formatINR(total)} Now`}
+                : settings.codEnabled !== false && paymentMode === "COD"
+                  ? Number(settings.codAdvanceAmount ?? 0) > 0
+                    ? `Pay ${formatINR(
+                        Math.min(
+                          total + Number(settings.codExtraCharge ?? 0),
+                          Number(settings.codAdvanceAmount ?? 0)
+                        )
+                      )} Advance to Confirm COD`
+                    : `Confirm COD Order (${formatINR(
+                        total + Number(settings.codExtraCharge ?? 0)
+                      )})`
+                  : `Pay ${formatINR(
+                      Math.max(
+                        0,
+                        total -
+                          Math.round(
+                            (cartSubtotal *
+                              Math.max(
+                                0,
+                                Number(settings.prepaidDiscountPercent ?? 0)
+                              )) /
+                              100
+                          )
+                      )
+                    )} Now`}
             </button>
 
             <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-neutral-500">

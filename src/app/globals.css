@@ -9,8 +9,8 @@
   --umber-dark: #4e3b2f;
   --taupe: #8c705f;
   --border-subtle: #e6ddd5;
-  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
-  --font-ui: "Montserrat", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Exo 2", "Montserrat", "Noto Sans Devanagari", "Ubuntu", sans-serif;
+  --font-ui: "Exo 2", "Ubuntu", "Montserrat", "Noto Sans Devanagari", sans-serif;
 }
 
 @theme inline {

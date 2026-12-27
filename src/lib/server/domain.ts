@@ -59,6 +59,10 @@ export async function getPublicSettings() {
       shipprimeDefaultLengthCm: 15,
       shipprimeDefaultBreadthCm: 10,
       shipprimeDefaultHeightCm: 8,
+      codEnabled: true,
+      prepaidDiscountPercent: 0,
+      codExtraCharge: 0,
+      codAdvanceAmount: 0,
     };
   }
 
@@ -106,6 +110,10 @@ export async function getPublicSettings() {
     shipprimeDefaultHeightCm: Number(
       data.shipprimeDefaultHeightCm ?? data.shiprocketDefaultHeightCm ?? 8
     ),
+    codEnabled: typeof data.codEnabled === "boolean" ? data.codEnabled : true,
+    prepaidDiscountPercent: Number(data.prepaidDiscountPercent ?? 0),
+    codExtraCharge: paiseToRupees(Number(data.codExtraChargePaise ?? 0)),
+    codAdvanceAmount: paiseToRupees(Number(data.codAdvanceAmountPaise ?? 0)),
   };
 }
 

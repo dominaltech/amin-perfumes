@@ -3,13 +3,11 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Eye,
-  EyeOff,
+  Calendar,
   Lock,
   Phone,
   ShieldAlert,
   Sparkles,
-  User,
   UserPlus,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
@@ -38,10 +36,8 @@ export function CustomerAuthCard({
     nextParam && nextParam.startsWith("/") ? nextParam : redirectTo;
 
   const [mode, setMode] = useState<"LOGIN" | "REGISTER">(initialMode);
-  const [name, setName] = useState("");
   const [phone, setPhone] = useState(activeCustomer?.phone ?? "");
-  const [password, setPassword] = useState("");
-  const [showPass, setShowPass] = useState(false);
+  const [dob, setDob] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +49,13 @@ export function CustomerAuthCard({
 
   const locked = mode === "LOGIN" && attempts >= 5;
 
+  const toDobPassword = (isoDate: string): string => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+    if (!m) return "";
+    const [, yyyy, mm, dd] = m;
+    return `${dd}${mm}${yyyy.slice(-2)}`;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (locked) return;
@@ -63,30 +66,26 @@ export function CustomerAuthCard({
       setErrorMsg("Please enter a valid 10-digit mobile number.");
       return;
     }
-    if (!/^\d{6}$/.test(password.trim())) {
-      setErrorMsg("Password must be exactly 6 digits (0-9).");
+    const dobPassword = toDobPassword(dob);
+    if (!/^\d{6}$/.test(dobPassword)) {
+      setErrorMsg("Please enter or select a valid Date of Birth.");
       return;
     }
 
     setSubmitting(true);
     try {
       if (mode === "REGISTER") {
-        if (!name.trim()) {
-          setErrorMsg("Please enter your full name.");
-          setSubmitting(false);
-          return;
-        }
-        await registerCustomerQuick(name.trim(), cleanPhone, password.trim());
+        await registerCustomerQuick("Customer", cleanPhone, dobPassword);
         router.push(targetUrl);
         return;
       }
 
-      const res = await loginCustomer(cleanPhone, password.trim());
+      const res = await loginCustomer(cleanPhone, dobPassword);
       if (!res.ok) {
         setAttempts((a) => a + 1);
         setErrorMsg(
           res.error ||
-            "Invalid mobile number or 6-digit password. Please try again."
+            "Invalid mobile number or Date of Birth. Please try again."
         );
         return;
       }
@@ -112,8 +111,8 @@ export function CustomerAuthCard({
             : "Create Your Account"}
         </h1>
         <p className="mt-2 text-xs leading-relaxed text-neutral-500">
-          Your 10-digit mobile number is your Unique ID. Set a 6-digit numeric
-          password to save addresses &amp; place orders.
+          Your 10-digit mobile number is your Unique ID. Enter your Date of
+          Birth as your password to access orders &amp; checkout.
         </p>
       </div>
 
@@ -166,25 +165,6 @@ export function CustomerAuthCard({
       )}
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-        {mode === "REGISTER" && (
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-              Full Name *
-            </label>
-            <div className="relative mt-1.5">
-              <User className="absolute left-3.5 top-3 h-4 w-4 text-[#B88933]" />
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Aarav Shaikh"
-                className="w-full border border-[#E8E2D7] py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[#B88933]"
-              />
-            </div>
-          </div>
-        )}
-
         <div>
           <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
             Mobile Number (Unique ID) *
@@ -208,39 +188,21 @@ export function CustomerAuthCard({
 
         <div>
           <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-            6-Digit Password *
+            Date of Birth (Password) *
           </label>
           <div className="relative mt-1.5">
-            <Lock className="absolute left-3.5 top-3 h-4 w-4 text-[#B88933]" />
+            <Calendar className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#B88933]" />
             <input
-              type={showPass ? "text" : "password"}
-              inputMode="numeric"
+              type="date"
               required
-              minLength={6}
-              maxLength={6}
-              pattern="\d{6}"
-              value={password}
-              onChange={(e) =>
-                setPassword(e.target.value.replace(/\D/g, "").slice(0, 6))
-              }
-              placeholder="Enter 6-digit password"
-              className="w-full border border-[#E8E2D7] py-2.5 pl-10 pr-10 text-sm tracking-[0.25em] outline-none focus:border-[#B88933]"
+              max={new Date().toISOString().split("T")[0]}
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+              className="w-full cursor-pointer border border-[#E8E2D7] bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[#B88933] [color-scheme:light]"
             />
-            <button
-              type="button"
-              onClick={() => setShowPass((s) => !s)}
-              aria-label={showPass ? "Hide password" : "Show password"}
-              className="absolute right-3 top-2.5 p-0.5 text-neutral-500 hover:text-[#141414]"
-            >
-              {showPass ? (
-                <EyeOff className="h-4 w-4" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
-            </button>
           </div>
           <p className="mt-1 text-[11px] text-neutral-500">
-            6 numeric digits (e.g. 123456)
+            Type your Date of Birth or pick it from the calendar.
           </p>
         </div>
 

@@ -4,9 +4,9 @@ import { AppStateProvider } from "@/components/providers/AppStateProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://aminperfumes.in"),
-  title: "AMIN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
+  title: "AMiN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
   description:
-    "Discover AMIN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
+    "Discover AMiN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
   alternates: {
     canonical: "/",
   },
@@ -17,24 +17,24 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: "https://aminperfumes.in/",
-    siteName: "AMIN Perfumes",
-    title: "AMIN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
+    siteName: "AMiN Perfumes",
+    title: "AMiN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
     description:
-      "Discover AMIN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
+      "Discover AMiN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
     images: [
       {
         url: "/icon-512.png",
         width: 512,
         height: 512,
-        alt: "AMIN Perfumes Official Logo",
+        alt: "AMiN Perfumes Official Logo",
       },
     ],
   },
   twitter: {
     card: "summary",
-    title: "AMIN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
+    title: "AMiN Perfumes — Luxury Oud, Pure Attars & Fine Fragrances",
     description:
-      "Discover AMIN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
+      "Discover AMiN Perfumes: Heritage Indian Dahn Al Oudh, concentrated attars, Eau de Parfums, Bakhoor, and luxury gift coffrets.",
     images: ["/icon-512.png"],
   },
   verification: {
@@ -57,7 +57,7 @@ const ORGANIZATION_SCHEMA = {
     {
       "@type": "Organization",
       "@id": "https://aminperfumes.in/#organization",
-      name: "AMIN Perfumes",
+      name: "AMiN Perfumes",
       url: "https://aminperfumes.in/",
       logo: {
         "@type": "ImageObject",
@@ -72,7 +72,7 @@ const ORGANIZATION_SCHEMA = {
       "@type": "WebSite",
       "@id": "https://aminperfumes.in/#website",
       url: "https://aminperfumes.in/",
-      name: "AMIN Perfumes",
+      name: "AMiN Perfumes",
       publisher: { "@id": "https://aminperfumes.in/#organization" },
     },
   ],
@@ -93,7 +93,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
         <link
-          href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,100..900;1,100..900&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Noto+Sans+Devanagari:wght@100..900&family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700;1,300;1,400;1,500;1,700&display=swap"
           rel="stylesheet"
         />
         <script

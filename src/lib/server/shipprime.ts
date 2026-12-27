@@ -613,9 +613,21 @@ export async function createShipprimeOrderForOrder(
     .map((t) => t.trim().toUpperCase())
     .filter(Boolean);
 
+  const isCodOrder =
+    order.paymentMode === "COD" || order.paymentMode === "PARTIAL_COD";
+  const collectibleAmount = isCodOrder
+    ? Math.max(
+        1,
+        Math.round(
+          Number(order.codBalancePaise ?? order.totalPaise ?? 0) / 100
+        )
+      )
+    : 0;
+
   const payload: Record<string, unknown> = {
     clientReferenceId: String(order.orderNo).slice(0, 64),
-    paymentMethod: "PREPAID",
+    paymentMethod: isCodOrder ? "COD" : "PREPAID",
+    ...(isCodOrder ? { collectibleAmount } : {}),
     weightGrams,
     declaredValue,
     autoPack: overrides?.autoPack ?? cfg.autoPack,

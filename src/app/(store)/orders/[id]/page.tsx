@@ -10,7 +10,6 @@ import {
   ExternalLink,
   MapPin,
   Package,
-  Printer,
   RefreshCw,
   ShieldCheck,
   Truck,
@@ -26,16 +25,30 @@ export default function OrderDetailPage({
 }) {
   const { id } = use(params);
   const { orders, refreshOrderTracking } = useAppState();
-  const order = orders.find((o) => o.id === id) ?? orders[0];
+  const order = orders.find((o) => o.id === id);
   const [refreshingTrack, setRefreshingTrack] = useState(false);
   const trackOrderId = order?.id;
   const trackHasShipment = Boolean(order?.awbCode || order?.shipprimeOrderId);
   const trackIsAttempt = order?.isIncompleteAttempt;
 
+  const trackIsTerminal =
+    order?.orderStatus === "DELIVERED" || order?.orderStatus === "CANCELLED";
+
   useEffect(() => {
     if (!trackOrderId || trackIsAttempt || !trackHasShipment) return;
     void refreshOrderTracking(trackOrderId, false);
-  }, [trackOrderId, trackHasShipment, trackIsAttempt, refreshOrderTracking]);
+    if (trackIsTerminal) return;
+    const timer = window.setInterval(() => {
+      void refreshOrderTracking(trackOrderId, false);
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [
+    trackOrderId,
+    trackHasShipment,
+    trackIsAttempt,
+    trackIsTerminal,
+    refreshOrderTracking,
+  ]);
 
   const handleRefreshTracking = async () => {
     if (!order) return;
@@ -67,13 +80,6 @@ export default function OrderDetailPage({
           >
             <ArrowLeft className="h-4 w-4" /> Back to My Orders
           </Link>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="no-print inline-flex items-center gap-2 border border-[#141414] px-4 py-2 text-xs font-semibold uppercase tracking-wider hover:bg-[#141414] hover:text-white"
-          >
-            <Printer className="h-3.5 w-3.5" /> Print Invoice
-          </button>
         </div>
 
         <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
@@ -132,52 +138,97 @@ export default function OrderDetailPage({
               )}
 
               <div className="mt-6 space-y-5">
-                {order.timeline.map((step, i) => (
-                  <div key={step.status} className="relative flex gap-4">
-                    <div className="flex flex-col items-center">
-                      {step.completed ? (
-                        <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                      ) : (
-                        <Circle className="h-5 w-5 text-neutral-300" />
-                      )}
-                      {i < order.timeline.length - 1 && (
-                        <div
-                          className={`mt-1 h-8 w-px ${
-                            step.completed ? "bg-emerald-500" : "bg-[#E8E2D7]"
-                          }`}
-                        />
-                      )}
-                    </div>
-                    <div>
-                      <p
-                        className={`text-sm font-semibold ${
-                          step.completed ? "text-[#141414]" : "text-neutral-400"
-                        }`}
-                      >
-                        {step.label}
-                      </p>
-                      {step.timestamp && (
-                        <p className="text-xs text-neutral-500">{step.timestamp}</p>
-                      )}
-                      {step.note &&
-                        (order.trackingUrl &&
-                        step.note.toUpperCase().includes("AWB") ? (
-                          <a
-                            href={order.trackingUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#B88933] underline-offset-2 hover:underline"
-                          >
-                            {step.note} <ExternalLink className="h-2.5 w-2.5" />
-                          </a>
+                {(() => {
+                  const spStatus = String(
+                    order.shipprimeStatus ?? ""
+                  ).toUpperCase();
+                  const isCancelled =
+                    order.orderStatus === "CANCELLED" ||
+                    spStatus.includes("CANCEL");
+                  const rank: Record<string, number> = {
+                    PLACED: 1,
+                    CONFIRMED: 2,
+                    PACKED: 3,
+                    MANIFESTED: 3,
+                    SHIPPED: 4,
+                    IN_TRANSIT: 4,
+                    OUT_FOR_DELIVERY: 4,
+                    DELIVERED: 5,
+                  };
+                  const currentRank = Math.max(
+                    rank[order.orderStatus] ?? 1,
+                    rank[spStatus] ?? 0
+                  );
+                  const displayTimeline = isCancelled
+                    ? [
+                        order.timeline[0] ?? {
+                          status: "PLACED",
+                          label: "Order Placed",
+                          completed: true,
+                        },
+                        {
+                          status: "CANCELLED",
+                          label: "Cancelled",
+                          completed: true,
+                          timestamp: undefined,
+                          note: order.shipprimeStatus || undefined,
+                        },
+                      ]
+                    : order.timeline.map((step) => ({
+                        ...step,
+                        completed:
+                          step.completed ||
+                          (rank[step.status] ?? 99) <= currentRank,
+                      }));
+                  return displayTimeline.map((step, i) => (
+                    <div key={step.status} className="relative flex gap-4">
+                      <div className="flex flex-col items-center">
+                        {step.completed ? (
+                          <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                         ) : (
-                          <p className="text-[11px] text-[#B88933]">
-                            {step.note}
+                          <Circle className="h-5 w-5 text-neutral-300" />
+                        )}
+                        {i < displayTimeline.length - 1 && (
+                          <div
+                            className={`mt-1 h-8 w-px ${
+                              step.completed ? "bg-emerald-500" : "bg-[#E8E2D7]"
+                            }`}
+                          />
+                        )}
+                      </div>
+                      <div>
+                        <p
+                          className={`text-sm font-semibold ${
+                            step.completed ? "text-[#141414]" : "text-neutral-400"
+                          }`}
+                        >
+                          {step.label}
+                        </p>
+                        {step.timestamp && (
+                          <p className="text-xs text-neutral-500">
+                            {step.timestamp}
                           </p>
-                        ))}
+                        )}
+                        {step.note &&
+                          (order.trackingUrl &&
+                          step.note.toUpperCase().includes("AWB") ? (
+                            <a
+                              href={order.trackingUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#B88933] underline-offset-2 hover:underline"
+                            >
+                              {step.note} <ExternalLink className="h-2.5 w-2.5" />
+                            </a>
+                          ) : (
+                            <p className="text-[11px] text-[#B88933]">
+                              {step.note}
+                            </p>
+                          ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ));
+                })()}
               </div>
             </section>
 

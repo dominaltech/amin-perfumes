@@ -255,4 +255,8 @@ export interface ShopSettings {
   shipprimeDefaultLengthCm?: number;
   shipprimeDefaultBreadthCm?: number;
   shipprimeDefaultHeightCm?: number;
+  codEnabled?: boolean;
+  prepaidDiscountPercent?: number;
+  codExtraCharge?: number;
+  codAdvanceAmount?: number;
 }
