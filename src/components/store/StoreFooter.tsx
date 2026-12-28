@@ -116,8 +116,29 @@ export function StoreFooter() {
             <p className="mt-3 text-xs leading-relaxed text-neutral-400">
               {settings.address}
             </p>
-            <p className="mt-1.5 text-xs text-neutral-400">{settings.phone}</p>
-            <p className="mt-0.5 text-xs text-neutral-400">{settings.email}</p>
+            <p className="mt-1.5 text-xs text-neutral-400">
+              <a href={`tel:${settings.phone || "+917020754990"}`} className="hover:text-white">
+                {settings.phone || "+91 70207 54990"}
+              </a>
+            </p>
+            <p className="mt-0.5 text-xs text-neutral-400">
+              <a
+                href={`mailto:${settings.email || "aminperfumesin@gmail.com"}`}
+                className="hover:text-white"
+              >
+                {settings.email || "aminperfumesin@gmail.com"}
+              </a>
+            </p>
+            <p className="mt-0.5 text-xs text-neutral-400">
+              <a
+                href="https://www.instagram.com/aminperfumesin/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white"
+              >
+                Instagram: @aminperfumesin
+              </a>
+            </p>
           </div>
         </div>
 

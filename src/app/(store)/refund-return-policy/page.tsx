@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function RefundReturnPolicyPage() {
   const supportPhone = "+917020754990";
-  const supportEmail = "concierge@aminperfumes.in";
+  const supportEmail = "aminperfumesin@gmail.com";
   const waMessage = encodeURIComponent(
     "Hello AMiN Perfumes, I have a question regarding a return / refund."
   );
