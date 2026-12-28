@@ -11,7 +11,10 @@ import {
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { ProductCard } from "@/components/store/ProductCard";
-import { getCachedMediaObjectUrl } from "@/lib/media-cache";
+import {
+  getCachedMediaObjectUrl,
+  peekCachedMediaObjectUrl,
+} from "@/lib/media-cache";
 import { BannerAd, CategoryConfigItem } from "@/lib/types";
 
 const FALLBACK_HERO_SLIDES: BannerAd[] = [
@@ -149,30 +152,27 @@ export default function HomePage() {
   const [cachedVideoSrc, setCachedVideoSrc] = useState<string>("");
 
   useEffect(() => {
-    let revokedUrl: string | null = null;
     let cancelled = false;
     if (!promoVideoRemoteUrl) {
       setCachedVideoSrc("");
       return;
     }
-    setCachedVideoSrc(promoVideoRemoteUrl);
+    const instant = peekCachedMediaObjectUrl(promoVideoRemoteUrl);
+    if (instant) {
+      setCachedVideoSrc(instant);
+      return;
+    }
     getCachedMediaObjectUrl(promoVideoRemoteUrl)
       .then((resolvedUrl) => {
-        if (cancelled) {
-          if (resolvedUrl.startsWith("blob:")) URL.revokeObjectURL(resolvedUrl);
-          return;
+        if (!cancelled) {
+          setCachedVideoSrc(resolvedUrl || promoVideoRemoteUrl);
         }
-        if (resolvedUrl.startsWith("blob:")) {
-          revokedUrl = resolvedUrl;
-        }
-        setCachedVideoSrc(resolvedUrl);
       })
       .catch(() => {
-        // fallback stays remote URL
+        if (!cancelled) setCachedVideoSrc(promoVideoRemoteUrl);
       });
     return () => {
       cancelled = true;
-      if (revokedUrl) URL.revokeObjectURL(revokedUrl);
     };
   }, [promoVideoRemoteUrl]);
 

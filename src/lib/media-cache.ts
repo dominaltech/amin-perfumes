@@ -155,17 +155,38 @@ export async function syncStoreMediaCache(opts?: {
       ? versionData.promoVideoUrl
       : savedVideoUrl) || "";
 
+  // Kick off promo video preload immediately in parallel so it is buffered before preloader closes
+  const promoVideoTask = activePromoVideo
+    ? getCachedMediaObjectUrl(activePromoVideo).then((resolvedUrl) => {
+        if (typeof document === "undefined" || !resolvedUrl) return;
+        return new Promise<void>((resolve) => {
+          const v = document.createElement("video");
+          v.muted = true;
+          v.preload = "auto";
+          const doneTimer = window.setTimeout(resolve, 2500);
+          const finish = () => {
+            window.clearTimeout(doneTimer);
+            resolve();
+          };
+          v.onloadeddata = finish;
+          v.oncanplay = finish;
+          v.onerror = finish;
+          v.src = resolvedUrl;
+          v.load();
+        });
+      })
+    : Promise.resolve();
+
   const rawRemoteUrls =
     versionData?.urls && versionData.urls.length > 0
       ? versionData.urls
       : savedUrls;
 
-  // Front-page hero/category/promo media first, followed by rest of catalog
+  // Front-page hero/category media (promo video already runs in parallel via promoVideoTask)
   const targetUrls = Array.from(
     new Set([
-      ...(activePromoVideo ? [activePromoVideo] : []),
       ...CORE_LOCAL_IMAGES,
-      ...rawRemoteUrls,
+      ...rawRemoteUrls.filter((u) => u !== activePromoVideo),
     ])
   );
 
@@ -271,13 +292,14 @@ export async function syncStoreMediaCache(opts?: {
       const frontImagesToWarm = targetUrls
         .filter((u) => !/\.(webm|mp4|mov)(\?|$)/i.test(u) && !u.includes("/videos/"))
         .slice(0, 12);
-      await Promise.all(
-        frontImagesToWarm.map(
+      await Promise.all([
+        promoVideoTask,
+        ...frontImagesToWarm.map(
           (imgUrl) =>
             new Promise<void>((resolve) => {
               const img = new Image();
               img.decoding = "async";
-              const doneTimer = window.setTimeout(resolve, 1200);
+              const doneTimer = window.setTimeout(resolve, 1500);
               const finish = () => {
                 window.clearTimeout(doneTimer);
                 resolve();
@@ -286,13 +308,14 @@ export async function syncStoreMediaCache(opts?: {
               img.onerror = finish;
               img.src = imgUrl;
             })
-        )
-      );
+        ),
+      ]);
       opts?.onProgress?.(100);
     } catch {
       opts?.onProgress?.(100);
     }
   } else {
+    await promoVideoTask;
     opts?.onProgress?.(100);
   }
 
@@ -361,72 +384,127 @@ export function writeCatalogSnapshot<P = unknown, B = unknown, S = unknown>(
   }
 }
 
+const memoryObjectUrls = new Map<string, string>();
+const inFlightObjectUrlFetches = new Map<string, Promise<string>>();
+
+export function peekCachedMediaObjectUrl(url: string): string | null {
+  const cleanUrl = String(url ?? "").trim();
+  if (!cleanUrl) return null;
+  return memoryObjectUrls.get(cleanUrl) ?? null;
+}
+
 /**
- * Fetches & permanently caches a media binary (such as the compressed Promo Video)
- * in browser IndexedDB + CacheStorage keyed by its immutable CDN URL so return visits
- * replay smoothly in 0ms with ZERO Supabase/Cloudflare repeat egress.
+ * Fetches & permanently caches a media binary (such as the Promo Video)
+ * in browser IndexedDB + CacheStorage + in-memory blob map keyed by its immutable CDN URL
+ * so concurrent preloads and return visits replay smoothly in 0ms with ZERO duplicate fetches.
  */
 export async function getCachedMediaObjectUrl(url: string): Promise<string> {
   const cleanUrl = String(url ?? "").trim();
   if (!cleanUrl || typeof window === "undefined") return cleanUrl;
 
-  const db = await openMediaIdb();
-  if (db) {
-    try {
-      const existing = await idbGet(db, cleanUrl);
-      if (existing?.blob && existing.blob.size > 0) {
-        return URL.createObjectURL(existing.blob);
-      }
-    } catch {
-      // fall through to fetch
-    }
-  }
+  const mem = memoryObjectUrls.get(cleanUrl);
+  if (mem) return mem;
 
-  try {
-    const mode: RequestMode = cleanUrl.startsWith("http") ? "cors" : "same-origin";
-    const resp = await fetch(cleanUrl, { mode, cache: "force-cache" });
-    if (resp.ok) {
-      const blob = await resp.blob();
-      if (db && blob.size > 0) {
-        await idbPut(db, {
-          url: cleanUrl,
-          blob,
-          contentType: resp.headers.get("Content-Type") || blob.type || "video/webm",
-          updatedAt: Date.now(),
-        });
-      }
-      if ("caches" in window && blob.size > 0) {
-        try {
-          const cache = await caches.open(MEDIA_CACHE_NAME);
-          await cache.put(
-            cleanUrl,
-            new Response(blob, {
-              status: 200,
-              headers: {
-                "Content-Type": resp.headers.get("Content-Type") || blob.type || "video/webm",
-                "Cache-Control": "public, max-age=31536000, immutable",
-              },
-            })
-          );
-        } catch {
-          // ignore CacheStorage error
-        }
-      }
-      if (blob.size > 0) {
-        return URL.createObjectURL(blob);
-      }
-    }
-  } catch {
-    // ignore and return remote URL fallback
-  } finally {
+  const pending = inFlightObjectUrlFetches.get(cleanUrl);
+  if (pending) return pending;
+
+  const task = (async () => {
+    const db = await openMediaIdb();
     if (db) {
       try {
-        db.close();
+        const existing = await idbGet(db, cleanUrl);
+        if (existing?.blob && existing.blob.size > 0) {
+          const objUrl = URL.createObjectURL(existing.blob);
+          memoryObjectUrls.set(cleanUrl, objUrl);
+          return objUrl;
+        }
       } catch {
-        // ignore
+        // fall through to fetch
       }
     }
-  }
 
-  return cleanUrl;
+    try {
+      if ("caches" in window) {
+        const cache = await caches.open(MEDIA_CACHE_NAME);
+        const cachedResp = await cache.match(cleanUrl);
+        if (cachedResp && cachedResp.ok) {
+          const blob = await cachedResp.blob();
+          if (blob.size > 0) {
+            if (db) {
+              await idbPut(db, {
+                url: cleanUrl,
+                blob,
+                contentType:
+                  cachedResp.headers.get("Content-Type") ||
+                  blob.type ||
+                  "video/webm",
+                updatedAt: Date.now(),
+              });
+            }
+            const objUrl = URL.createObjectURL(blob);
+            memoryObjectUrls.set(cleanUrl, objUrl);
+            return objUrl;
+          }
+        }
+      }
+
+      const mode: RequestMode = cleanUrl.startsWith("http")
+        ? "cors"
+        : "same-origin";
+      const resp = await fetch(cleanUrl, { mode, cache: "default" });
+      if (resp.ok) {
+        const blob = await resp.blob();
+        if (db && blob.size > 0) {
+          await idbPut(db, {
+            url: cleanUrl,
+            blob,
+            contentType:
+              resp.headers.get("Content-Type") || blob.type || "video/webm",
+            updatedAt: Date.now(),
+          });
+        }
+        if ("caches" in window && blob.size > 0) {
+          try {
+            const cache = await caches.open(MEDIA_CACHE_NAME);
+            await cache.put(
+              cleanUrl,
+              new Response(blob, {
+                status: 200,
+                headers: {
+                  "Content-Type":
+                    resp.headers.get("Content-Type") ||
+                    blob.type ||
+                    "video/webm",
+                  "Cache-Control": "public, max-age=31536000, immutable",
+                },
+              })
+            );
+          } catch {
+            // ignore CacheStorage error
+          }
+        }
+        if (blob.size > 0) {
+          const objUrl = URL.createObjectURL(blob);
+          memoryObjectUrls.set(cleanUrl, objUrl);
+          return objUrl;
+        }
+      }
+    } catch {
+      // ignore and return remote URL fallback
+    } finally {
+      inFlightObjectUrlFetches.delete(cleanUrl);
+      if (db) {
+        try {
+          db.close();
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    return cleanUrl;
+  })();
+
+  inFlightObjectUrlFetches.set(cleanUrl, task);
+  return task;
 }

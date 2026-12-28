@@ -25,7 +25,7 @@ export function PerfumeSprayPreloader() {
   const [fastMode, setFastMode] = useState(false);
   const [nozzleDepressed, setNozzleDepressed] = useState(false);
   const [progress, setProgress] = useState(14);
-  const [statusLabel, setStatusLabel] = useState("Curating Atelier Media...");
+  const [statusLabel, setStatusLabel] = useState("Loading Collection...");
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<MistParticle[]>([]);
@@ -217,14 +217,19 @@ export function PerfumeSprayPreloader() {
       }, delay);
     };
 
-    // Absolute safety ceiling so slow networks never stall entrance
+    // Generous ceiling so HD video & front-page assets finish buffering cleanly while spraying
     const safetyTimer = window.setTimeout(() => {
       finishSplash(FIRST_SPRAY_MIN_MS, true);
-    }, 4800);
+    }, 12000);
 
     void syncStoreMediaCache({
       onProgress: (pct) => {
-        if (active) setProgress((prev) => Math.max(prev, pct));
+        if (active) {
+          setProgress((prev) => Math.max(prev, pct));
+          if (pct < 100) {
+            setStatusLabel(`Loading... ${Math.max(14, pct)}%`);
+          }
+        }
       },
       onCatalogChanged: () => {
         void refreshStore(true);
@@ -234,13 +239,12 @@ export function PerfumeSprayPreloader() {
       const loadedFast = durationMs < 900 || (!isFirstVisit && !updated);
       setStatusLabel(
         loadedFast
-          ? "Ready Instantly"
+          ? "Ready"
           : updated
-          ? "Collection Refreshed"
-          : "Prepared Ultra-HD Collection"
+          ? "Collection Updated"
+          : "Ready to Explore"
       );
-      // Show at least one complete ~1.5s spray; exit promptly right after if loaded fast,
-      // otherwise finish cleanly after the active second spray settles
+      // Wait for at least one full ~1.5s spray AND finish only after video & media have finished loading
       finishSplash(loadedFast ? FIRST_SPRAY_MIN_MS : 2100, loadedFast);
     });
 
