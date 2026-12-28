@@ -99,7 +99,15 @@ export async function GET(req: NextRequest) {
     };
 
     if (clientIv && clientIv === iv && (!clientCv || clientCv === cv)) {
-      return NextResponse.json({ iv, cv, u: true }, { headers });
+      return NextResponse.json(
+        {
+          iv,
+          cv,
+          u: true,
+          promoVideoUrl: promoVideoUrl || null,
+        },
+        { headers }
+      );
     }
 
     return NextResponse.json(
@@ -107,6 +115,7 @@ export async function GET(req: NextRequest) {
         iv,
         cv,
         u: Boolean(clientIv && clientIv === iv),
+        promoVideoUrl: promoVideoUrl || null,
         urls: Array.from(urlSet),
       },
       { headers }

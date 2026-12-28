@@ -1,44 +1,185 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AminBrandLogo } from "@/components/store/AminBrandLogo";
 import { syncStoreMediaCache } from "@/lib/media-cache";
 import { useAppState } from "@/components/providers/AppStateProvider";
 
-const MIST_PARTICLES: Array<{
-  mx: string;
-  my: string;
-  ms: number;
-  delay: string;
-  size: string;
-}> = [
-  { mx: "34px", my: "-8px", ms: 1.4, delay: "0.28s", size: "h-1.5 w-1.5" },
-  { mx: "52px", my: "-22px", ms: 1.7, delay: "0.31s", size: "h-1 w-1" },
-  { mx: "68px", my: "-34px", ms: 2.0, delay: "0.35s", size: "h-1.5 w-1.5" },
-  { mx: "86px", my: "-18px", ms: 1.8, delay: "0.38s", size: "h-1 w-1" },
-  { mx: "94px", my: "2px", ms: 1.5, delay: "0.40s", size: "h-1.5 w-1.5" },
-  { mx: "62px", my: "-4px", ms: 1.6, delay: "0.32s", size: "h-2 w-2" },
-  { mx: "78px", my: "-44px", ms: 1.9, delay: "0.36s", size: "h-1 w-1" },
-  { mx: "105px", my: "-28px", ms: 2.1, delay: "0.42s", size: "h-1 w-1" },
-  { mx: "46px", my: "-28px", ms: 1.3, delay: "0.29s", size: "h-1 w-1" },
-  { mx: "72px", my: "14px", ms: 1.5, delay: "0.37s", size: "h-1 w-1" },
-  { mx: "112px", my: "-8px", ms: 1.8, delay: "0.44s", size: "h-1.5 w-1.5" },
-  { mx: "58px", my: "10px", ms: 1.4, delay: "0.34s", size: "h-1 w-1" },
-  { mx: "92px", my: "-38px", ms: 1.7, delay: "0.41s", size: "h-1.5 w-1.5" },
-  { mx: "40px", my: "4px", ms: 1.2, delay: "0.30s", size: "h-1 w-1" },
-  { mx: "102px", my: "12px", ms: 1.6, delay: "0.45s", size: "h-1 w-1" },
-  { mx: "84px", my: "-6px", ms: 1.9, delay: "0.39s", size: "h-2 w-2" },
-];
+interface MistParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  decay: number;
+  drag: number;
+  isVapor: boolean;
+  tint: string;
+}
 
 export function PerfumeSprayPreloader() {
   const { settings, refreshStore } = useAppState();
   const [visible, setVisible] = useState(true);
   const [fading, setFading] = useState(false);
-  const [progress, setProgress] = useState(12);
-  const [cachedLabel, setCachedLabel] = useState(
-    "Preparing Signature Collection..."
-  );
+  const [fastMode, setFastMode] = useState(false);
+  const [nozzleDepressed, setNozzleDepressed] = useState(false);
+  const [progress, setProgress] = useState(14);
+  const [statusLabel, setStatusLabel] = useState("Curating Atelier Media...");
 
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const particlesRef = useRef<MistParticle[]>([]);
+  const speedScaleRef = useRef(1);
+  const plumeAlphaRef = useRef(0);
+
+  // Trigger a physically simulated conical mist burst from the atomizer orifice
+  const triggerSprayBurst = (heavy = true) => {
+    setNozzleDepressed(true);
+    window.setTimeout(() => setNozzleDepressed(false), 180);
+    plumeAlphaRef.current = 0.72;
+
+    const particles = particlesRef.current;
+    const count = heavy ? 175 : 95;
+    // Nozzle tip origin in canvas coords (320 x 210 logical)
+    const originX = 112;
+    const originY = 58;
+
+    const tints = [
+      "rgba(255, 249, 232,", // pearlescent white-gold
+      "rgba(232, 198, 122,", // champagne gold
+      "rgba(212, 175, 92,", // warm amber mist
+      "rgba(255, 255, 255,", // crystalline mist highlight
+    ];
+
+    // Large soft vapor clouds that rapidly disperse
+    for (let i = 0; i < 24; i += 1) {
+      const spreadAngle = (-14 + (Math.random() - 0.5) * 34) * (Math.PI / 180);
+      const speed = 2.6 + Math.random() * 4.4;
+      particles.push({
+        x: originX + Math.random() * 4,
+        y: originY + (Math.random() - 0.5) * 3,
+        vx: Math.cos(spreadAngle) * speed,
+        vy: Math.sin(spreadAngle) * speed - Math.random() * 0.6,
+        size: 8 + Math.random() * 14,
+        alpha: 0.22 + Math.random() * 0.16,
+        decay: 0.012 + Math.random() * 0.01,
+        drag: 0.945,
+        isVapor: true,
+        tint: i % 2 === 0 ? tints[0] : tints[1],
+      });
+    }
+
+    // Crisp fine atomized micro-droplets with air drag & float
+    for (let i = 0; i < count; i += 1) {
+      const spreadAngle = (-12 + (Math.random() - 0.5) * 42) * (Math.PI / 180);
+      const speed = 3.2 + Math.random() * 8.2;
+      particles.push({
+        x: originX + Math.random() * 5,
+        y: originY + (Math.random() - 0.5) * 2.5,
+        vx: Math.cos(spreadAngle) * speed,
+        vy: Math.sin(spreadAngle) * speed,
+        size: 0.7 + Math.random() * 2.1,
+        alpha: 0.55 + Math.random() * 0.45,
+        decay: 0.011 + Math.random() * 0.016,
+        drag: 0.92 + Math.random() * 0.035,
+        isVapor: false,
+        tint: tints[i % tints.length],
+      });
+    }
+  };
+
+  // High-FPS retina canvas renderer for realistic atomized perfume spray
+  useEffect(() => {
+    if (!visible) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const width = 320;
+    const height = 210;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    ctx.scale(dpr, dpr);
+
+    // Fire initial crisp spray immediately after bottle settles (~90ms)
+    const firstBurstTimer = window.setTimeout(() => triggerSprayBurst(true), 90);
+    // Secondary light mist spritz if page is still hydrating cold video/images
+    const secondBurstTimer = window.setTimeout(() => {
+      if (!fading) triggerSprayBurst(false);
+    }, 1550);
+
+    let rafId = 0;
+    const renderFrame = () => {
+      ctx.clearRect(0, 0, width, height);
+      const scale = speedScaleRef.current;
+
+      // Translucent nozzle cone flash right at ejection
+      if (plumeAlphaRef.current > 0.01) {
+        const grad = ctx.createLinearGradient(110, 58, 255, 20);
+        grad.addColorStop(0, `rgba(255, 252, 240, ${plumeAlphaRef.current * 0.7})`);
+        grad.addColorStop(0.45, `rgba(225, 189, 114, ${plumeAlphaRef.current * 0.25})`);
+        grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(110, 58);
+        ctx.lineTo(260, 6);
+        ctx.lineTo(255, 98);
+        ctx.closePath();
+        ctx.fill();
+        plumeAlphaRef.current *= 0.88;
+      }
+
+      const list = particlesRef.current;
+      for (let i = list.length - 1; i >= 0; i -= 1) {
+        const p = list[i];
+        p.x += p.vx * scale;
+        p.y += p.vy * scale;
+        p.vx *= Math.pow(p.drag, scale);
+        p.vy *= Math.pow(p.drag, scale);
+        // Gentle buoyant upward curl as mist suspends
+        p.vy -= (p.isVapor ? 0.025 : 0.012) * scale;
+        if (p.isVapor) {
+          p.size += 0.38 * scale;
+        }
+        p.alpha -= p.decay * scale;
+
+        if (p.alpha <= 0.015) {
+          list.splice(i, 1);
+          continue;
+        }
+
+        if (p.isVapor) {
+          const rad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+          rad.addColorStop(0, `${p.tint}${(p.alpha * 0.65).toFixed(3)})`);
+          rad.addColorStop(0.55, `${p.tint}${(p.alpha * 0.24).toFixed(3)})`);
+          rad.addColorStop(1, `${p.tint}0)`);
+          ctx.fillStyle = rad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = `${p.tint}${Math.min(1, p.alpha).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+
+    rafId = window.requestAnimationFrame(renderFrame);
+    return () => {
+      window.clearTimeout(firstBurstTimer);
+      window.clearTimeout(secondBurstTimer);
+      window.cancelAnimationFrame(rafId);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  // Background preloading coordinator with adaptive speed
   useEffect(() => {
     if (
       typeof navigator !== "undefined" &&
@@ -49,46 +190,52 @@ export function PerfumeSprayPreloader() {
       setVisible(false);
       return;
     }
+
     let active = true;
     const startTime = Date.now();
 
-    const finishSplash = (minDurationMs: number) => {
+    const finishSplash = (minWaitMs: number, accelerate: boolean) => {
       if (!active) return;
+      if (accelerate) {
+        setFastMode(true);
+        speedScaleRef.current = 1.65;
+      }
       const elapsed = Date.now() - startTime;
-      const waitMs = Math.max(0, minDurationMs - elapsed);
-      setTimeout(() => {
+      const delay = Math.max(0, minWaitMs - elapsed);
+      window.setTimeout(() => {
         if (!active) return;
         setProgress(100);
         setFading(true);
-        setTimeout(() => {
+        window.setTimeout(() => {
           if (active) setVisible(false);
-        }, 460);
-      }, waitMs);
+        }, accelerate ? 320 : 450);
+      }, delay);
     };
 
-    const safetyTimer = setTimeout(() => {
-      finishSplash(0);
-    }, 2800);
+    // Absolute safety ceiling so slow networks never stall entrance
+    const safetyTimer = window.setTimeout(() => {
+      finishSplash(0, true);
+    }, 4200);
 
     void syncStoreMediaCache({
       onProgress: (pct) => {
         if (active) setProgress((prev) => Math.max(prev, pct));
       },
       onCatalogChanged: () => {
-        void refreshStore();
+        void refreshStore(true);
       },
-    }).then(({ isFirstVisit, updated }) => {
+    }).then(({ isFirstVisit, updated, durationMs }) => {
       if (!active) return;
-      if (!isFirstVisit && !updated) {
-        setCachedLabel("Loaded Instantly from Browser Vault");
-        finishSplash(750);
+      const loadedFast = durationMs < 650 || (!isFirstVisit && !updated);
+      if (loadedFast) {
+        setStatusLabel("Ready Instantly");
+        // Assets are already warm/loaded fast -> run spray animation faster!
+        finishSplash(580, true);
       } else {
-        setCachedLabel(
-          updated
-            ? "Syncing Latest Storefront Imagery..."
-            : "Caching Ultra-HD Collection..."
+        setStatusLabel(
+          updated ? "Collection Refreshed" : "Prepared Ultra-HD Collection"
         );
-        finishSplash(1350);
+        finishSplash(1050, false);
       }
     });
 
@@ -96,7 +243,7 @@ export function PerfumeSprayPreloader() {
       if (document.visibilityState === "visible") {
         void syncStoreMediaCache({
           onCatalogChanged: () => {
-            void refreshStore();
+            void refreshStore(true);
           },
         });
       }
@@ -105,7 +252,7 @@ export function PerfumeSprayPreloader() {
 
     return () => {
       active = false;
-      clearTimeout(safetyTimer);
+      window.clearTimeout(safetyTimer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [refreshStore]);
@@ -114,121 +261,157 @@ export function PerfumeSprayPreloader() {
 
   return (
     <div
+      data-testid="perfume-preloader"
       aria-hidden={fading}
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-gradient-to-b from-[#1B120D] via-[#2B1D16] to-[#120B08] px-6 text-white transition-all duration-500 ease-out ${
-        fading ? "pointer-events-none scale-[1.03] opacity-0" : "opacity-100"
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_40%,#FFFFFF_0%,#FAF6EF_54%,#F1E8DA_100%)] px-6 text-[#2B1D16] transition-all ${
+        fastMode ? "duration-300" : "duration-500"
+      } ease-out ${
+        fading ? "pointer-events-none scale-[1.02] opacity-0" : "opacity-100"
       }`}
     >
-      {/* Ambient radial gold glow */}
-      <div className="pointer-events-none absolute h-80 w-80 rounded-full bg-[#D4AF37]/10 blur-3xl" />
+      {/* Subtle Light Studio Aura */}
+      <div className="pointer-events-none absolute h-96 w-96 rounded-full bg-[#D8B467]/15 blur-3xl" />
 
-      {/* Perfume Bottle + Atomized Spray Mist Animation */}
-      <div className="relative flex h-44 w-64 items-center justify-center">
-        {/* Soft Mist Plume */}
-        <div
-          className="animate-mist-plume pointer-events-none absolute left-[118px] top-[34px] h-16 w-28 rounded-full bg-gradient-to-r from-[#F6E2A5]/45 via-[#D4AF37]/20 to-transparent blur-md"
-          style={{ animationDelay: "0.26s" }}
+      {/* Crystal Architectural Flacon + Real-Time Canvas Atomizer Mist */}
+      <div className="relative flex h-56 w-80 items-center justify-center">
+        {/* Realistic Conical Mist Canvas */}
+        <canvas
+          ref={canvasRef}
+          className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+          style={{ width: 320, height: 210 }}
         />
 
-        {/* Fine Golden Mist Droplets */}
-        <div className="pointer-events-none absolute left-[116px] top-[42px]">
-          {MIST_PARTICLES.map((p, idx) => (
-            <span
-              key={idx}
-              className={`animate-mist-particle absolute rounded-full bg-gradient-to-tr from-[#D4AF37] to-[#FFF6D6] shadow-[0_0_8px_rgba(212,175,55,0.85)] ${p.size}`}
-              style={
-                {
-                  "--mx": p.mx,
-                  "--my": p.my,
-                  "--ms": p.ms,
-                  animationDelay: p.delay,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-        </div>
-
-        {/* Luxury Crystal Flacon SVG */}
+        {/* Architectural Light Crystal Perfume Bottle */}
         <svg
-          viewBox="0 0 140 170"
-          className="relative z-10 -ml-10 h-40 w-32 drop-shadow-[0_14px_26px_rgba(0,0,0,0.65)]"
+          viewBox="0 0 180 220"
+          className="relative z-10 -ml-14 h-52 w-44 drop-shadow-[0_18px_30px_rgba(101,77,62,0.16)]"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
           <defs>
-            <linearGradient id="goldCollar" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#FFF0B8" />
-              <stop offset="50%" stopColor="#D4AF37" />
-              <stop offset="100%" stopColor="#8A661C" />
+            {/* Satin Champagne Gold Collar & Actuator */}
+            <linearGradient id="champagneGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FFF7DA" />
+              <stop offset="35%" stopColor="#E4C16D" />
+              <stop offset="72%" stopColor="#C19442" />
+              <stop offset="100%" stopColor="#8E6723" />
             </linearGradient>
-            <linearGradient id="oudJuice" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#E4B856" stopOpacity="0.95" />
-              <stop offset="65%" stopColor="#9E6224" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#4A2711" stopOpacity="0.98" />
+            {/* Clear Crystalline Glass Wall */}
+            <linearGradient id="crystalShell" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
+              <stop offset="50%" stopColor="#FBF8F3" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="#EAE0D0" stopOpacity="0.94" />
+            </linearGradient>
+            {/* Luminous Golden Extrait Juice */}
+            <linearGradient id="goldenElixir" x1="0" y1="0" x2="0.15" y2="1">
+              <stop offset="0%" stopColor="#FCE7A7" stopOpacity="0.92" />
+              <stop offset="45%" stopColor="#E2B252" stopOpacity="0.94" />
+              <stop offset="100%" stopColor="#BA7F25" stopOpacity="0.96" />
+            </linearGradient>
+            {/* Thick Crystal Base Refraction */}
+            <linearGradient id="crystalBase" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#E4DACB" stopOpacity="0.95" />
+              <stop offset="45%" stopColor="#FFFFFF" stopOpacity="0.98" />
+              <stop offset="100%" stopColor="#DFD3C1" stopOpacity="0.92" />
             </linearGradient>
           </defs>
 
-          {/* Animated Atomizer Nozzle Cap */}
-          <g className="animate-nozzle-press">
-            <rect
-              x="57"
-              y="18"
-              width="26"
-              height="18"
-              rx="3"
-              fill="url(#goldCollar)"
-            />
-            {/* Spray orifice pointing right */}
-            <circle cx="80" cy="25" r="2.2" fill="#1B120D" />
-            <circle cx="80" cy="25" r="1" fill="#FFF2C2" />
+          {/* Soft Studio Contact Shadow */}
+          <ellipse cx="90" cy="202" rx="52" ry="6" fill="#B9A68E" fillOpacity="0.28" />
+
+          {/* Animated Precision Atomizer Actuator Head */}
+          <g
+            className="transition-transform duration-150 ease-out"
+            style={{ transform: nozzleDepressed ? "translateY(3.5px)" : "translateY(0px)" }}
+          >
+            {/* Top Satin Bevel */}
+            <rect x="74" y="24" width="32" height="22" rx="3.5" fill="url(#champagneGold)" />
+            <path d="M77 27 H103" stroke="#FFFBEB" strokeOpacity="0.85" strokeWidth="1.2" />
+            {/* Metallic Orifice Pointing Right */}
+            <circle cx="102" cy="34" r="3" fill="#4A3423" />
+            <circle cx="102" cy="34" r="1.4" fill="#FFF2C6" />
           </g>
 
-          {/* Brushed Gold Collar Neck */}
-          <rect
-            x="52"
-            y="36"
-            width="36"
-            height="12"
-            rx="2"
-            fill="url(#goldCollar)"
-          />
-          <rect x="61" y="48" width="18" height="7" fill="#5A4235" />
+          {/* Fluted Collar Neck */}
+          <rect x="69" y="46" width="42" height="12" rx="2.5" fill="url(#champagneGold)" />
+          <line x1="76" y1="47" x2="76" y2="57" stroke="#FFF8DE" strokeOpacity="0.55" />
+          <line x1="84" y1="47" x2="84" y2="57" stroke="#FFF8DE" strokeOpacity="0.55" />
+          <line x1="96" y1="47" x2="96" y2="57" stroke="#9A712A" strokeOpacity="0.4" />
+          <rect x="79" y="58" width="22" height="8" rx="1" fill="#F2ECE2" stroke="#D7C8B2" strokeWidth="0.9" />
 
-          {/* Faceted Crystal Flacon Body */}
+          {/* Outer Beveled Crystal Flacon */}
           <path
-            d="M34 62 C34 57 38 55 44 55 H96 C102 55 106 57 106 62 L112 138 C112 146 106 152 98 152 H42 C34 152 28 146 28 138 L34 62 Z"
-            fill="#241610"
-            stroke="url(#goldCollar)"
-            strokeWidth="2"
+            d="M42 74 C42 68 47 65 54 65 H126 C133 65 138 68 138 74 L145 178 C145 189 137 196 126 196 H54 C43 196 35 189 35 178 L42 74 Z"
+            fill="url(#crystalShell)"
+            stroke="#D6C6AF"
+            strokeWidth="1.8"
           />
 
-          {/* Amber Oud Perfume Liquid */}
+          {/* Inner Heavy Crystal Cavity Wall */}
           <path
-            d="M38 76 H102 L106 135 C106 141 102 145 96 145 H44 C38 145 34 141 34 135 L38 76 Z"
-            fill="url(#oudJuice)"
+            d="M49 82 H131 L136 169 C136 175 131 179 125 179 H55 C49 179 44 175 44 169 L49 82 Z"
+            fill="#FAF7F1"
+            stroke="#E7DCCB"
+            strokeWidth="1"
           />
 
-          {/* Facet Shine */}
+          {/* Submerged Golden Perfume Liquid */}
           <path
-            d="M42 64 L39 138"
-            stroke="white"
-            strokeOpacity="0.35"
-            strokeWidth="2"
+            d="M48 99 Q90 95 132 99 L136 168 C136 174 131 178 125 178 H55 C49 178 44 174 44 168 L48 99 Z"
+            fill="url(#goldenElixir)"
+          />
+          {/* Meniscus Highlight */}
+          <path
+            d="M49 99 Q90 95 131 99"
+            stroke="#FFFDF4"
+            strokeOpacity="0.85"
+            strokeWidth="1.5"
+          />
+
+          {/* Translucent Submerged Atomizer Tube */}
+          <path
+            d="M90 66 L90 120 Q90 165 61 174"
+            stroke="#FFFFFF"
+            strokeOpacity="0.65"
+            strokeWidth="2.4"
             strokeLinecap="round"
           />
 
-          {/* Crest Medallion with Official AMIN Crown Emblem */}
-          <rect
-            x="49"
-            y="84"
-            width="42"
-            height="42"
-            rx="2"
-            fill="#1A110C"
-            stroke="url(#goldCollar)"
-            strokeWidth="1.2"
+          {/* Thick Crystal Base Plinth Reflection */}
+          <path
+            d="M45 179 H135 L134 190 C134 193 130 194 125 194 H55 C50 194 46 193 46 190 L45 179 Z"
+            fill="url(#crystalBase)"
           />
-          <g transform="translate(59, 89) scale(0.265)" fill="#F6E2A5">
+
+          {/* Specular Crystal Facet Streaks */}
+          <path d="M51 74 L46 174" stroke="#FFFFFF" strokeOpacity="0.92" strokeWidth="3" strokeLinecap="round" />
+          <path d="M57 74 L53 166" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="1.4" strokeLinecap="round" />
+          <path d="M129 74 L134 174" stroke="#FFFFFF" strokeOpacity="0.55" strokeWidth="2" strokeLinecap="round" />
+
+          {/* Clean Cream & Champagne Gold Atelier Plaque */}
+          <rect
+            x="64"
+            y="108"
+            width="52"
+            height="54"
+            rx="2.5"
+            fill="#FFFDF9"
+            stroke="url(#champagneGold)"
+            strokeWidth="1.35"
+          />
+          <rect
+            x="67.5"
+            y="111.5"
+            width="45"
+            height="47"
+            rx="1.5"
+            fill="none"
+            stroke="#E7D8BE"
+            strokeWidth="0.7"
+          />
+
+          {/* Engraved AMiN Crest Mark inside Plaque */}
+          <g transform="translate(77, 117) scale(0.305)" fill="#2B1D16">
             <g transform="translate(-255.85, 593.10)">
               <path d="M297.25 -589.10 L315.22 -576.71 L297.25 -564.32 L279.27 -576.71 Z" fillRule="evenodd" />
               <path d="M314.41 -554.02 C313.40 -554.52 305.85 -562.63 304.31 -564.25 L303.38 -565.19 L300.85 -563.45 C302.42 -561.48 309.99 -554.09 312.08 -551.59 C310.14 -549.55 308.61 -547.76 306.45 -545.65 C304.45 -543.68 302.79 -541.49 300.77 -539.49 L302.82 -537.23 C303.65 -537.82 305.57 -540.05 306.36 -540.89 L310.09 -544.62 C312.47 -547.15 314.93 -549.61 317.19 -552.23 C318.36 -553.59 319.35 -554.60 320.74 -555.93 C322.06 -557.21 323.06 -558.49 324.35 -559.78 C325.60 -561.05 326.61 -562.27 327.83 -563.56 L331.35 -567.21 C331.63 -554.48 331.42 -537.31 331.40 -524.09 L331.39 -506.99 C331.38 -505.75 333.15 -502.80 333.96 -501.55 C333.98 -501.52 334.22 -501.20 334.24 -501.17 C334.47 -500.90 334.36 -501.01 334.60 -500.80 L334.61 -575.31 C333.73 -574.73 323.88 -564.19 321.90 -562.11 L316.98 -556.67 C315.95 -555.68 315.30 -554.78 314.41 -554.02 Z M260.25 -500.82 L260.48 -501.07 C260.67 -501.30 260.57 -501.14 260.79 -501.46 C260.93 -501.66 261.05 -501.93 261.16 -502.12 C261.69 -503.07 263.32 -505.71 263.42 -506.36 L263.45 -567.13 C264.09 -566.80 276.34 -553.66 277.64 -552.19 C279.96 -549.56 282.32 -547.29 284.86 -544.69 L292.05 -537.27 L294.20 -539.45 C292.44 -541.33 290.52 -543.70 288.61 -545.42 L282.84 -551.52 L293.97 -563.22 L291.27 -565.08 C288.74 -562.59 281.43 -554.64 280.46 -553.91 C277.38 -557.09 273.50 -561.79 270.48 -564.60 C268.32 -566.62 265.33 -570.31 262.99 -572.65 C262.55 -573.10 262.20 -573.45 261.78 -573.92 C260.92 -574.86 261.03 -574.92 260.23 -575.26 Z" fillRule="evenodd" />
@@ -239,31 +422,30 @@ export function PerfumeSprayPreloader() {
         </svg>
       </div>
 
-      {/* Official AMIN Brand Lockup & Tagline */}
-      <div className="relative z-10 mt-2 text-center">
+      {/* Crisp Light Brand Wordmark Lockup */}
+      <div className="relative z-10 mt-1 text-center">
         <AminBrandLogo
           variant="wordmark"
-          className="mx-auto h-14 w-auto text-white"
+          className="mx-auto h-14 w-auto text-[#2B1D16]"
           label={settings.shopName || "AMiN Perfumes"}
         />
-        <p className="mt-2 max-w-xs text-[11px] font-medium tracking-wide text-[#E6DDD5]/85">
+        <p className="mt-2 max-w-xs text-[11px] font-medium tracking-wide text-[#755A4A]">
           {settings.tagline || "The Scent of Trust — Artisanal Indian Oud & Pure Attars"}
         </p>
       </div>
 
-      {/* Slim Gold Progress Bar */}
-      <div className="relative z-10 mt-7 w-56">
-        <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/15">
+      {/* Smooth Champagne Gold Progress Indicator */}
+      <div className="relative z-10 mt-6 w-56">
+        <div className="h-[2.5px] w-full overflow-hidden rounded-full bg-[#DFD5C7]">
           <div
-            className="h-full bg-gradient-to-r from-[#C5A059] via-[#FFF0B8] to-[#D4AF37] transition-all duration-300"
+            className="h-full bg-gradient-to-r from-[#8C705F] via-[#C5A059] to-[#654D3E] transition-all duration-200"
             style={{ width: `${Math.min(100, progress)}%` }}
           />
         </div>
-        <p className="mt-2.5 text-center text-[9.5px] font-semibold uppercase tracking-[0.22em] text-[#C4B3A6]">
-          {cachedLabel}
+        <p className="mt-2.5 text-center text-[9.5px] font-semibold uppercase tracking-[0.22em] text-[#8C705F]">
+          {statusLabel}
         </p>
       </div>
     </div>
   );
 }
-

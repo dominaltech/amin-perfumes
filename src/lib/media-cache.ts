@@ -17,10 +17,13 @@ const CORE_LOCAL_IMAGES = [
   "/images/heritage-craft.webp",
 ];
 
+const VIDEO_KEY = "amin_media_pv_v1";
+
 interface VersionResponse {
   iv: string;
   cv: string;
   u: boolean;
+  promoVideoUrl?: string | null;
   urls?: string[];
 }
 
@@ -105,9 +108,10 @@ function idbDelete(db: IDBDatabase, url: string): Promise<void> {
 export async function syncStoreMediaCache(opts?: {
   onProgress?: (pct: number) => void;
   onCatalogChanged?: () => void;
-}): Promise<{ isFirstVisit: boolean; updated: boolean }> {
+}): Promise<{ isFirstVisit: boolean; updated: boolean; durationMs: number }> {
+  const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   if (typeof window === "undefined") {
-    return { isFirstVisit: false, updated: false };
+    return { isFirstVisit: false, updated: false, durationMs: 0 };
   }
 
   // Register lightweight Cache-First media Service Worker
@@ -117,6 +121,7 @@ export async function syncStoreMediaCache(opts?: {
 
   const savedIv = localStorage.getItem(IV_KEY) || "";
   const savedCv = localStorage.getItem(CV_KEY) || "";
+  const savedVideoUrl = localStorage.getItem(VIDEO_KEY) || "";
   let savedUrls: string[] = [];
   try {
     savedUrls = JSON.parse(localStorage.getItem(URLS_KEY) || "[]") as string[];
@@ -125,12 +130,12 @@ export async function syncStoreMediaCache(opts?: {
   }
 
   const isFirstVisit = !savedIv || savedUrls.length === 0;
-  opts?.onProgress?.(20);
+  opts?.onProgress?.(18);
 
   let versionData: VersionResponse | null = null;
   try {
     const res = await fetch(
-      `/api/catalog/version?iv=${encodeURIComponent(savedIv)}`,
+      `/api/catalog/version?iv=${encodeURIComponent(savedIv)}&cv=${encodeURIComponent(savedCv)}`,
       { cache: "no-store" }
     );
     if (res.ok) {
@@ -140,17 +145,27 @@ export async function syncStoreMediaCache(opts?: {
     // Offline or network hiccup — proceed cleanly with local cache
   }
 
-  opts?.onProgress?.(40);
+  opts?.onProgress?.(35);
 
   const cvChanged = Boolean(versionData && savedCv && versionData.cv !== savedCv);
   const imageChanged = Boolean(versionData && !versionData.u);
 
+  const activePromoVideo =
+    (versionData?.promoVideoUrl !== undefined
+      ? versionData.promoVideoUrl
+      : savedVideoUrl) || "";
+
+  const rawRemoteUrls =
+    versionData?.urls && versionData.urls.length > 0
+      ? versionData.urls
+      : savedUrls;
+
+  // Front-page hero/category/promo media first, followed by rest of catalog
   const targetUrls = Array.from(
     new Set([
-      ...(versionData?.urls && versionData.urls.length > 0
-        ? versionData.urls
-        : savedUrls),
+      ...(activePromoVideo ? [activePromoVideo] : []),
       ...CORE_LOCAL_IMAGES,
+      ...rawRemoteUrls,
     ])
   );
 
@@ -252,6 +267,28 @@ export async function syncStoreMediaCache(opts?: {
           );
         }
       }
+      // Pre-decode top front-page images in browser memory so hero & category render with zero pop-in
+      const frontImagesToWarm = targetUrls
+        .filter((u) => !/\.(webm|mp4|mov)(\?|$)/i.test(u) && !u.includes("/videos/"))
+        .slice(0, 12);
+      await Promise.all(
+        frontImagesToWarm.map(
+          (imgUrl) =>
+            new Promise<void>((resolve) => {
+              const img = new Image();
+              img.decoding = "async";
+              const doneTimer = window.setTimeout(resolve, 1200);
+              const finish = () => {
+                window.clearTimeout(doneTimer);
+                resolve();
+              };
+              img.onload = finish;
+              img.onerror = finish;
+              img.src = imgUrl;
+            })
+        )
+      );
+      opts?.onProgress?.(100);
     } catch {
       opts?.onProgress?.(100);
     }
@@ -270,6 +307,9 @@ export async function syncStoreMediaCache(opts?: {
   if (versionData) {
     localStorage.setItem(IV_KEY, versionData.iv);
     localStorage.setItem(CV_KEY, versionData.cv);
+    if (versionData.promoVideoUrl !== undefined) {
+      localStorage.setItem(VIDEO_KEY, versionData.promoVideoUrl || "");
+    }
     if (versionData.urls) {
       localStorage.setItem(URLS_KEY, JSON.stringify(versionData.urls));
     }
@@ -279,7 +319,12 @@ export async function syncStoreMediaCache(opts?: {
     opts?.onCatalogChanged?.();
   }
 
-  return { isFirstVisit, updated: cvChanged || imageChanged };
+  const finishedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+  return {
+    isFirstVisit,
+    updated: cvChanged || imageChanged,
+    durationMs: Math.round(finishedAt - startedAt),
+  };
 }
 
 export interface CatalogSnapshot<P = unknown, B = unknown, S = unknown> {
