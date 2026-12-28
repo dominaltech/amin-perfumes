@@ -509,7 +509,7 @@ export default function HomePage() {
                     playsInline
                     controls
                     preload="auto"
-                    className="aspect-[16/9] w-full bg-black object-cover"
+                    className="mx-auto block h-auto max-h-[70vh] w-full bg-[#120C09] object-contain sm:max-h-[480px]"
                   />
                 ) : (
                   <div className="flex aspect-[16/9] w-full flex-col items-center justify-center bg-gradient-to-br from-[#2B1D16] via-[#1F140F] to-[#120C09] p-6 text-center">
