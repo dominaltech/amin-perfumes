@@ -27,9 +27,9 @@ export function ProductCard({ product }: { product: Product }) {
   const discountPct =
     selectedVariant.mrp && selectedVariant.mrp > selectedVariant.price
       ? Math.round(
-          ((selectedVariant.mrp - selectedVariant.price) / selectedVariant.mrp) *
-            100
-        )
+        ((selectedVariant.mrp - selectedVariant.price) / selectedVariant.mrp) *
+        100
+      )
       : 0;
 
   const handleAdd = () => {
@@ -53,7 +53,7 @@ export function ProductCard({ product }: { product: Product }) {
             <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-[#F8F5F2] text-[#8C705F]/60">
               <Sparkles className="h-7 w-7 stroke-[1.4]" />
               <span className="text-[10px] font-medium uppercase tracking-[0.18em]">
-                {product.brand || "AMIN"}
+                {product.brand || "AMiN"}
               </span>
             </div>
           )}
@@ -72,9 +72,8 @@ export function ProductCard({ product }: { product: Product }) {
           className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#654D3E] transition-colors hover:text-[#8C705F]"
         >
           <Heart
-            className={`h-3.5 w-3.5 ${
-              isWishlisted ? "fill-[#8C705F] text-[#8C705F]" : ""
-            }`}
+            className={`h-3.5 w-3.5 ${isWishlisted ? "fill-[#8C705F] text-[#8C705F]" : ""
+              }`}
           />
         </button>
 
@@ -117,11 +116,10 @@ export function ProductCard({ product }: { product: Product }) {
                 key={variant.id}
                 type="button"
                 onClick={() => setSelectedVariantId(variant.id)}
-                className={`rounded-xs border px-2 py-0.5 text-[10.5px] font-medium transition-colors cursor-pointer ${
-                  active
+                className={`rounded-xs border px-2 py-0.5 text-[10.5px] font-medium transition-colors cursor-pointer ${active
                     ? "border-[#654D3E] bg-[#654D3E] text-white"
                     : "border-neutral-300 bg-white text-neutral-700 hover:border-[#654D3E]"
-                }`}
+                  }`}
               >
                 {variant.mlSize}
               </button>
@@ -151,9 +149,8 @@ export function ProductCard({ product }: { product: Product }) {
             type="button"
             disabled={outOfStock}
             onClick={handleAdd}
-            className={`btn-ajmal-dark w-full py-2.5 text-[11px] ${
-              justAdded ? "!bg-[#1E7E34] !border-[#1E7E34]" : ""
-            } disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-200 disabled:text-neutral-500`}
+            className={`btn-ajmal-dark w-full py-2.5 text-[11px] ${justAdded ? "!bg-[#1E7E34] !border-[#1E7E34]" : ""
+              } disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-200 disabled:text-neutral-500`}
           >
             {justAdded ? (
               <>

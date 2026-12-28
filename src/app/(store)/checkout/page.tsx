@@ -93,8 +93,8 @@ export default function CheckoutPage() {
   const existingAddresses = activeCustomer?.addresses ?? [];
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     existingAddresses.find((a) => a.isDefault)?.id ??
-      existingAddresses[0]?.id ??
-      "new"
+    existingAddresses[0]?.id ??
+    "new"
   );
 
   const [line1, setLine1] = useState("");
@@ -249,7 +249,6 @@ export default function CheckoutPage() {
     }
     if (
       !initializedAddressRef.current &&
-      selectedAddressId === "new" &&
       activeCustomer.addresses.length > 0 &&
       !line1
     ) {
@@ -257,9 +256,47 @@ export default function CheckoutPage() {
       const def =
         activeCustomer.addresses.find((a) => a.isDefault) ??
         activeCustomer.addresses[0];
-      if (def) setSelectedAddressId(def.id);
+      if (def) {
+        setSelectedAddressId(def.id);
+        const cleanDefPin = String(def.pincode ?? "")
+          .replace(/\D/g, "")
+          .slice(0, 6);
+        if (cleanDefPin.length === 6) {
+          setPincode(cleanDefPin);
+          setCommittedNewPin(cleanDefPin);
+          autoLookupPinRef.current = cleanDefPin;
+        }
+        setCity(def.city ?? "");
+        setStateName(def.state ?? "");
+        setLine1(def.line1 ?? "");
+        setLine2(def.line2 ?? "");
+        if (
+          def.recipientName &&
+          def.recipientName.trim().toLowerCase() !== "customer"
+        ) {
+          setName((prevName) => prevName.trim() || def.recipientName.trim());
+        }
+      }
     }
-  }, [activeCustomer, line1, selectedAddressId]);
+  }, [activeCustomer, line1]);
+
+  const applySavedAddress = (addr: Address) => {
+    setSelectedAddressId(addr.id);
+    const cleanPin = String(addr.pincode ?? "").replace(/\D/g, "").slice(0, 6);
+    setPincode(cleanPin);
+    setCommittedNewPin(cleanPin);
+    autoLookupPinRef.current = cleanPin;
+    setCity(addr.city ?? "");
+    setStateName(addr.state ?? "");
+    setLine1(addr.line1 ?? "");
+    setLine2(addr.line2 ?? "");
+    if (
+      addr.recipientName &&
+      addr.recipientName.trim().toLowerCase() !== "customer"
+    ) {
+      setName(addr.recipientName.trim());
+    }
+  };
 
   const couponEligible =
     Boolean(appliedCoupon) &&
@@ -270,21 +307,9 @@ export default function CheckoutPage() {
       : Math.min(cartSubtotal, appliedCoupon!.value)
     : 0;
 
-  const isNewAddressMode =
-    selectedAddressId === "new" || existingAddresses.length === 0;
-  const savedAddr = !isNewAddressMode
-    ? existingAddresses.find((a) => a.id === selectedAddressId)
-    : undefined;
-  const activePincode = (savedAddr?.pincode ?? pincode)
-    .replace(/\D/g, "")
-    .slice(0, 6);
-  const effectivePincode = isNewAddressMode ? committedNewPin : activePincode;
-
-  const activeStateToValidate = isNewAddressMode
-    ? stateEditedPin === effectivePincode
-      ? stateName.trim()
-      : ""
-    : (savedAddr?.state ?? "").trim();
+  const activePincode = pincode.replace(/\D/g, "").slice(0, 6);
+  const effectivePincode = committedNewPin;
+  const activeStateToValidate = stateName.trim();
 
   const cartSignature = cart.map((c) => `${c.variantId}:${c.qty}`).join(",");
   const quoteKey =
@@ -411,7 +436,6 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (
-      isNewAddressMode &&
       /^\d{6}$/.test(pincode) &&
       pincode !== committedNewPin &&
       autoLookupPinRef.current !== pincode &&
@@ -432,15 +456,12 @@ export default function CheckoutPage() {
     liveQuote?.serviceable && liveQuote.deliveryCharge != null
       ? liveQuote.deliveryCharge
       : /^\d{6}$/.test(effectivePincode)
-      ? fallbackDelivery
-      : 0;
+        ? fallbackDelivery
+        : 0;
   const total = Math.max(0, cartSubtotal - discount + delivery);
-  const incompleteNewPin =
-    isNewAddressMode && pincode.length > 0 && pincode.length < 6;
+  const incompleteNewPin = pincode.length > 0 && pincode.length < 6;
   const pinPendingSave =
-    isNewAddressMode &&
-    /^\d{6}$/.test(activePincode) &&
-    committedNewPin !== activePincode;
+    /^\d{6}$/.test(activePincode) && committedNewPin !== activePincode;
   const pincodeUnserviceable =
     /^\d{6}$/.test(effectivePincode) && liveQuote?.serviceable === false;
   const pincodeMissingOrIncomplete = !/^\d{6}$/.test(effectivePincode);
@@ -463,21 +484,21 @@ export default function CheckoutPage() {
       return;
     }
 
-    const chosenAddress: Address | undefined =
-      selectedAddressId !== "new"
-        ? existingAddresses.find((a) => a.id === selectedAddressId)
-        : {
-            id: `addr-${Date.now()}`,
-            label: "Home",
-            recipientName: name.trim(),
-            phone: phone.trim(),
-            line1: line1.trim(),
-            line2: line2.trim() || undefined,
-            city: city.trim(),
-            state: stateName.trim(),
-            pincode: pincode.replace(/\D/g, "").slice(0, 6),
-            isDefault: true,
-          };
+    const chosenAddress: Address = {
+      id:
+        selectedAddressId !== "new"
+          ? selectedAddressId
+          : `addr-${Date.now()}`,
+      label: "Home",
+      recipientName: name.trim(),
+      phone: phone.trim(),
+      line1: line1.trim(),
+      line2: line2.trim() || undefined,
+      city: city.trim(),
+      state: stateName.trim(),
+      pincode: pincode.replace(/\D/g, "").slice(0, 6),
+      isDefault: true,
+    };
 
     if (
       !chosenAddress ||
@@ -495,7 +516,7 @@ export default function CheckoutPage() {
     if (pincodeUnserviceable) {
       showToast(
         liveQuote?.message ||
-          "Delivery is unavailable for this pincode. Please check another pincode."
+        "Delivery is unavailable for this pincode. Please check another pincode."
       );
       return;
     }
@@ -786,11 +807,10 @@ export default function CheckoutPage() {
                   {existingAddresses.map((addr) => (
                     <label
                       key={addr.id}
-                      className={`cursor-pointer border p-4 transition-colors ${
-                        selectedAddressId === addr.id
+                      className={`cursor-pointer border p-4 transition-colors ${selectedAddressId === addr.id
                           ? "border-[#B88933] bg-[#FAF8F4]"
                           : "border-[#E8E2D7]"
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
@@ -801,7 +821,7 @@ export default function CheckoutPage() {
                           type="radio"
                           name="address"
                           checked={selectedAddressId === addr.id}
-                          onChange={() => setSelectedAddressId(addr.id)}
+                          onChange={() => applySavedAddress(addr)}
                           className="accent-[#B88933]"
                         />
                       </div>
@@ -814,208 +834,210 @@ export default function CheckoutPage() {
 
                   <button
                     type="button"
-                    onClick={() => setSelectedAddressId("new")}
-                    className={`border border-dashed p-4 text-left text-xs font-semibold uppercase tracking-wider ${
-                      selectedAddressId === "new"
+                    onClick={() => {
+                      setSelectedAddressId("new");
+                      setPincode("");
+                      setCommittedNewPin("");
+                      autoLookupPinRef.current = "";
+                      setCity("");
+                      setStateName("");
+                      setLine1("");
+                      setLine2("");
+                    }}
+                    className={`border border-dashed p-4 text-left text-xs font-semibold uppercase tracking-wider ${selectedAddressId === "new"
                         ? "border-[#B88933] bg-[#FAF8F4] text-[#B88933]"
                         : "border-[#E8E2D7] text-neutral-600"
-                    }`}
+                      }`}
                   >
-                    + Ship to a New Address
+                    + Use New Address
                   </button>
                 </div>
               )}
 
-              {(selectedAddressId === "new" || existingAddresses.length === 0) && (
-                <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                      Pincode *
-                    </label>
-                    <div
-                      className={`mt-1.5 flex items-stretch overflow-hidden border transition-colors ${
-                        incompleteNewPin || pincodeUnserviceable
-                          ? "border-red-500 bg-red-50/40 focus-within:border-red-600"
-                          : "border-[#E8E2D7] bg-white focus-within:border-[#654D3E]"
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
+                    Pincode *
+                  </label>
+                  <div
+                    className={`mt-1.5 flex items-stretch overflow-hidden border transition-colors ${incompleteNewPin || pincodeUnserviceable
+                        ? "border-red-500 bg-red-50/40 focus-within:border-red-600"
+                        : "border-[#E8E2D7] bg-white focus-within:border-[#654D3E]"
                       }`}
-                    >
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        required
-                        minLength={6}
-                        maxLength={6}
-                        pattern="\d{6}"
-                        value={pincode}
-                        onChange={(e) => {
-                          const nextPin = e.target.value
-                            .replace(/\D/g, "")
-                            .slice(0, 6);
-                          setPincode(nextPin);
-                          setStateEditedPin(null);
-                          if (nextPin !== committedNewPin) {
-                            setCommittedNewPin("");
-                            setMagicPhase("idle");
-                          }
-                          if (nextPin.length < 6) {
-                            autoLookupPinRef.current = "";
-                          }
-                        }}
-                        placeholder="Enter 6 digit pincode"
-                        className={`min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-sm outline-none ${
-                          incompleteNewPin || pincodeUnserviceable
-                            ? "text-red-900"
-                            : ""
-                        }`}
-                      />
-                      {savingPin && (
-                        <span className="inline-flex shrink-0 items-center px-3 text-neutral-500">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        </span>
-                      )}
-                      {!savingPin &&
-                        committedNewPin === pincode &&
-                        pincode.length === 6 &&
-                        liveQuote?.serviceable && (
-                          <span className="inline-flex shrink-0 items-center px-3 text-emerald-600">
-                            <CheckCircle2 className="h-4 w-4" />
-                          </span>
-                        )}
-                    </div>
-                    {incompleteNewPin && (
-                      <p className="mt-1 text-[11px] font-medium text-red-600">
-                        Please enter all 6 digits of your pincode.
-                      </p>
-                    )}
-                    {pinPendingSave && !savingPin && (
-                      <p className="mt-1 text-[11px] font-medium text-[#8C705F]">
-                        Click Save to verify pincode &amp; auto-fill City and State.
-                      </p>
-                    )}
-                    {!incompleteNewPin && !pinPendingSave && pincodeUnserviceable && (
-                      <p className="mt-1 text-[11px] font-medium text-red-600">
-                        {liveQuote?.message ||
-                          `Invalid or unserviceable pincode (${effectivePincode}).`}
-                      </p>
-                    )}
-                    {!incompleteNewPin &&
-                      !pinPendingSave &&
-                      liveQuote?.serviceable &&
-                      /^\d{6}$/.test(effectivePincode) &&
-                      (liveQuote.pinCity || liveQuote.pinState) && (
-                        <p className="mt-1 text-[11px] font-medium text-emerald-700">
-                          Serviceable area:{" "}
-                          {[liveQuote.pinCity, liveQuote.pinState]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </p>
-                      )}
-                  </div>
-                  <div>
-                    <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                      <span>City / District *</span>
-                      {magicPhase === "shimmering" && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium normal-case text-[#B88933]">
-                          <Sparkles className="h-3 w-3 animate-pulse" />
-                          Detecting...
-                        </span>
-                      )}
-                    </label>
+                  >
                     <input
                       type="text"
+                      inputMode="numeric"
                       required
-                      value={magicPhase === "shimmering" ? "" : city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder={
-                        magicPhase === "shimmering"
-                          ? "Detecting city..."
-                          : "Auto-filled from Pincode"
-                      }
-                      className={`mt-1.5 w-full border px-3.5 py-2.5 text-sm outline-none transition-all ${
-                        magicPhase === "shimmering"
-                          ? "animate-magic-shimmer border-[#B88933]/70 ring-1 ring-[#B88933]/20"
-                          : magicPhase === "revealed"
-                          ? "animate-magic-reveal border-[#B88933]"
-                          : "border-[#E8E2D7] focus:border-[#B88933]"
-                      }`}
-                    />
-                  </div>
-                  <div>
-                    <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                      <span>State *</span>
-                      {magicPhase === "shimmering" && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium normal-case text-[#B88933]">
-                          <Sparkles className="h-3 w-3 animate-pulse" />
-                          Detecting...
-                        </span>
-                      )}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={magicPhase === "shimmering" ? "" : stateName}
+                      minLength={6}
+                      maxLength={6}
+                      pattern="\d{6}"
+                      value={pincode}
                       onChange={(e) => {
-                        setStateName(e.target.value);
-                        setStateEditedPin(effectivePincode);
+                        const nextPin = e.target.value
+                          .replace(/\D/g, "")
+                          .slice(0, 6);
+                        setPincode(nextPin);
+                        setStateEditedPin(null);
+                        if (nextPin !== committedNewPin) {
+                          setCommittedNewPin("");
+                          setMagicPhase("idle");
+                        }
+                        if (nextPin.length < 6) {
+                          autoLookupPinRef.current = "";
+                        }
                       }}
-                      placeholder={
-                        magicPhase === "shimmering"
-                          ? "Detecting state..."
-                          : "Auto-filled from Pincode"
-                      }
-                      className={`mt-1.5 w-full border px-3.5 py-2.5 text-sm outline-none transition-all ${
-                        pincodeUnserviceable && stateEditedPin === effectivePincode
-                          ? "border-red-500 bg-red-50/40 text-red-900 focus:border-red-600"
-                          : magicPhase === "shimmering"
-                          ? "animate-magic-shimmer border-[#B88933]/70 ring-1 ring-[#B88933]/20"
-                          : magicPhase === "revealed"
+                      placeholder="Enter 6 digit pincode"
+                      className={`min-w-0 flex-1 bg-transparent px-3.5 py-2.5 text-sm outline-none ${incompleteNewPin || pincodeUnserviceable
+                          ? "text-red-900"
+                          : ""
+                        }`}
+                    />
+                    {savingPin && (
+                      <span className="inline-flex shrink-0 items-center px-3 text-neutral-500">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      </span>
+                    )}
+                    {!savingPin &&
+                      committedNewPin === pincode &&
+                      pincode.length === 6 &&
+                      liveQuote?.serviceable && (
+                        <span className="inline-flex shrink-0 items-center px-3 text-emerald-600">
+                          <CheckCircle2 className="h-4 w-4" />
+                        </span>
+                      )}
+                  </div>
+                  {incompleteNewPin && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">
+                      Please enter all 6 digits of your pincode.
+                    </p>
+                  )}
+                  {pinPendingSave && !savingPin && (
+                    <p className="mt-1 text-[11px] font-medium text-[#8C705F]">
+                      Click Save to verify pincode &amp; auto-fill City and State.
+                    </p>
+                  )}
+                  {!incompleteNewPin && !pinPendingSave && pincodeUnserviceable && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">
+                      {liveQuote?.message ||
+                        `Invalid or unserviceable pincode (${effectivePincode}).`}
+                    </p>
+                  )}
+                  {!incompleteNewPin &&
+                    !pinPendingSave &&
+                    liveQuote?.serviceable &&
+                    /^\d{6}$/.test(effectivePincode) &&
+                    (liveQuote.pinCity || liveQuote.pinState) && (
+                      <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                        Serviceable area:{" "}
+                        {[liveQuote.pinCity, liveQuote.pinState]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </p>
+                    )}
+                </div>
+                <div>
+                  <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
+                    <span>City / District *</span>
+                    {magicPhase === "shimmering" && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium normal-case text-[#B88933]">
+                        <Sparkles className="h-3 w-3 animate-pulse" />
+                        Detecting...
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={magicPhase === "shimmering" ? "" : city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder={
+                      magicPhase === "shimmering"
+                        ? "Detecting city..."
+                        : "Auto-filled from Pincode"
+                    }
+                    className={`mt-1.5 w-full border px-3.5 py-2.5 text-sm outline-none transition-all ${magicPhase === "shimmering"
+                        ? "animate-magic-shimmer border-[#B88933]/70 ring-1 ring-[#B88933]/20"
+                        : magicPhase === "revealed"
                           ? "animate-magic-reveal border-[#B88933]"
                           : "border-[#E8E2D7] focus:border-[#B88933]"
                       }`}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                        Flat / Building / Street *
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleDetectLocation}
-                        disabled={locating}
-                        className="inline-flex items-center gap-1 rounded border border-[#C5A059] bg-[#FAF8F4] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#8A6421] transition hover:bg-[#F4EFE6] disabled:opacity-50"
-                      >
-                        {locating ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <MapPin className="h-3 w-3" />
-                        )}
-                        {locating ? "Detecting..." : "Use Live Location"}
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      required
-                      value={line1}
-                      onChange={(e) => setLine1(e.target.value)}
-                      placeholder="House no, Building, Street"
-                      className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-                      Landmark (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={line2}
-                      onChange={(e) => setLine2(e.target.value)}
-                      placeholder="Near..."
-                      className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
-                    />
-                  </div>
+                  />
                 </div>
-              )}
+                <div>
+                  <label className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
+                    <span>State *</span>
+                    {magicPhase === "shimmering" && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium normal-case text-[#B88933]">
+                        <Sparkles className="h-3 w-3 animate-pulse" />
+                        Detecting...
+                      </span>
+                    )}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={magicPhase === "shimmering" ? "" : stateName}
+                    onChange={(e) => {
+                      setStateName(e.target.value);
+                      setStateEditedPin(effectivePincode);
+                    }}
+                    placeholder={
+                      magicPhase === "shimmering"
+                        ? "Detecting state..."
+                        : "Auto-filled from Pincode"
+                    }
+                    className={`mt-1.5 w-full border px-3.5 py-2.5 text-sm outline-none transition-all ${pincodeUnserviceable && stateEditedPin === effectivePincode
+                        ? "border-red-500 bg-red-50/40 text-red-900 focus:border-red-600"
+                        : magicPhase === "shimmering"
+                          ? "animate-magic-shimmer border-[#B88933]/70 ring-1 ring-[#B88933]/20"
+                          : magicPhase === "revealed"
+                            ? "animate-magic-reveal border-[#B88933]"
+                            : "border-[#E8E2D7] focus:border-[#B88933]"
+                      }`}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
+                      Flat / Building / Street *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleDetectLocation}
+                      disabled={locating}
+                      className="inline-flex items-center gap-1 rounded border border-[#C5A059] bg-[#FAF8F4] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#8A6421] transition hover:bg-[#F4EFE6] disabled:opacity-50"
+                    >
+                      {locating ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <MapPin className="h-3 w-3" />
+                      )}
+                      {locating ? "Detecting..." : "Use Live Location"}
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={line1}
+                    onChange={(e) => setLine1(e.target.value)}
+                    placeholder="House no, Building, Street"
+                    className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
+                    Landmark (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={line2}
+                    onChange={(e) => setLine2(e.target.value)}
+                    placeholder="Near..."
+                    className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
+                  />
+                </div>
+              </div>
             </section>
           </div>
 
@@ -1136,7 +1158,7 @@ export default function CheckoutPage() {
                   {incompleteNewPin
                     ? "Enter a valid 6-digit pincode to continue."
                     : liveQuote?.message ||
-                      `Delivery is unavailable for pincode ${effectivePincode}.`}
+                    `Delivery is unavailable for pincode ${effectivePincode}.`}
                 </div>
               )}
               {(() => {
@@ -1171,11 +1193,10 @@ export default function CheckoutPage() {
                         <button
                           type="button"
                           onClick={() => setPaymentMode("PREPAID")}
-                          className={`w-full rounded-lg border p-3 text-left transition-colors ${
-                            !isCod
+                          className={`w-full rounded-lg border p-3 text-left transition-colors ${!isCod
                               ? "border-[#B88933] bg-[#FAF8F4]"
                               : "border-[#E8E2D7] bg-white"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-[#141414]">
@@ -1195,11 +1216,10 @@ export default function CheckoutPage() {
                         <button
                           type="button"
                           onClick={() => setPaymentMode("COD")}
-                          className={`w-full rounded-lg border p-3 text-left transition-colors ${
-                            isCod
+                          className={`w-full rounded-lg border p-3 text-left transition-colors ${isCod
                               ? "border-[#B88933] bg-[#FAF8F4]"
                               : "border-[#E8E2D7] bg-white"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-[#141414]">
@@ -1249,28 +1269,28 @@ export default function CheckoutPage() {
                 : settings.codEnabled !== false && paymentMode === "COD"
                   ? Number(settings.codAdvanceAmount ?? 0) > 0
                     ? `Pay ${formatINR(
-                        Math.min(
-                          total + Number(settings.codExtraCharge ?? 0),
-                          Number(settings.codAdvanceAmount ?? 0)
-                        )
-                      )} Advance to Confirm COD`
-                    : `Confirm COD Order (${formatINR(
-                        total + Number(settings.codExtraCharge ?? 0)
-                      )})`
-                  : `Pay ${formatINR(
-                      Math.max(
-                        0,
-                        total -
-                          Math.round(
-                            (cartSubtotal *
-                              Math.max(
-                                0,
-                                Number(settings.prepaidDiscountPercent ?? 0)
-                              )) /
-                              100
-                          )
+                      Math.min(
+                        total + Number(settings.codExtraCharge ?? 0),
+                        Number(settings.codAdvanceAmount ?? 0)
                       )
-                    )} Now`}
+                    )} Advance to Confirm COD`
+                    : `Confirm COD Order (${formatINR(
+                      total + Number(settings.codExtraCharge ?? 0)
+                    )})`
+                  : `Pay ${formatINR(
+                    Math.max(
+                      0,
+                      total -
+                      Math.round(
+                        (cartSubtotal *
+                          Math.max(
+                            0,
+                            Number(settings.prepaidDiscountPercent ?? 0)
+                          )) /
+                        100
+                      )
+                    )
+                  )} Now`}
             </button>
 
             <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-neutral-500">

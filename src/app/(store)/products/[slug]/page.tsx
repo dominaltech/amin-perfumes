@@ -157,7 +157,7 @@ export default function ProductDetailPage({
                   <div className="flex h-full w-full shrink-0 flex-col items-center justify-center gap-2 bg-[#F8F5F2] text-[#8C705F]/60">
                     <Sparkles className="h-12 w-12 stroke-[1.3]" />
                     <span className="text-xs font-medium uppercase tracking-[0.2em]">
-                      {product.brand || "AMIN Perfumes"}
+                      {product.brand || "AMiN Perfumes"}
                     </span>
                   </div>
                 )}
@@ -290,48 +290,59 @@ export default function ProductDetailPage({
               </div>
             </div>
 
-            {/* ML Variant Selector */}
-            <div className="mt-6">
-              <div className="flex items-center justify-between">
+            {/* ML Variant Display / Selector */}
+            {Boolean(product.isSingleVariant) || product.variants.length <= 1 ? (
+              <div className="mt-6 flex items-center justify-between rounded-[3px] border border-[#E6DDD5] bg-[#F8F5F2] px-4 py-3">
                 <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#654D3E]">
-                  Select Bottle Volume (ML)
+                  Pack Size / Volume
                 </span>
-                <span className="text-xs text-[#654D3E] font-medium">
-                  Selected: {selectedVariant.mlSize}
+                <span className="text-sm font-bold text-[#654D3E]">
+                  {selectedVariant.mlSize}
                 </span>
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-3">
-                {product.variants.map((variant) => {
-                  const active = variant.id === selectedVariant.id;
-                  return (
-                    <button
-                      key={variant.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedVariantId(variant.id);
-                        setQty(1);
-                      }}
-                      className={`rounded-[3px] border p-3 text-left transition-all ${
-                        active
-                          ? "border-[#654D3E] bg-[#654D3E] text-white"
-                          : "border-[#E6DDD5] bg-[#F8F5F2] text-[#654D3E] hover:border-[#654D3E]"
-                      }`}
-                    >
-                      <p className="text-sm font-bold">{variant.mlSize}</p>
-                      <p
-                        className={`text-xs ${
-                          active ? "text-[#EFE9E3]" : "text-neutral-600"
+            ) : (
+              <div className="mt-6">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#654D3E]">
+                    Select Bottle Volume (ML)
+                  </span>
+                  <span className="text-xs text-[#654D3E] font-medium">
+                    Selected: {selectedVariant.mlSize}
+                  </span>
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-3">
+                  {product.variants.map((variant) => {
+                    const active = variant.id === selectedVariant.id;
+                    return (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedVariantId(variant.id);
+                          setQty(1);
+                        }}
+                        className={`rounded-[3px] border p-3 text-left transition-all ${
+                          active
+                            ? "border-[#654D3E] bg-[#654D3E] text-white"
+                            : "border-[#E6DDD5] bg-[#F8F5F2] text-[#654D3E] hover:border-[#654D3E]"
                         }`}
                       >
-                        {formatINR(variant.price)}
-                      </p>
-                    </button>
-                  );
-                })}
+                        <p className="text-sm font-bold">{variant.mlSize}</p>
+                        <p
+                          className={`text-xs ${
+                            active ? "text-[#EFE9E3]" : "text-neutral-600"
+                          }`}
+                        >
+                          {formatINR(variant.price)}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Quantity & Add to Cart */}
+            {/* Quantity & Buy Now (Highlighted) / Add to Cart */}
             <div className="mt-6 flex flex-wrap gap-3">
               <div className="inline-flex items-center border border-[#E6DDD5]">
                 <button
@@ -360,12 +371,15 @@ export default function ProductDetailPage({
                 disabled={outOfStock}
                 onClick={() => {
                   addToCart(product, selectedVariant.id, qty, false);
-                  router.push("/cart");
+                  if (!activeCustomer) {
+                    setAccountPromptOpen(true);
+                    return;
+                  }
+                  router.push("/checkout");
                 }}
                 className="btn-ajmal-dark flex-1 px-6 py-4 disabled:bg-neutral-300 disabled:border-neutral-300"
               >
-                <ShoppingBag className="h-4 w-4" />
-                {outOfStock ? "Out of Stock" : "Add to Cart"}
+                {outOfStock ? "Out of Stock" : "Buy Now"}
               </button>
 
               <button
@@ -373,15 +387,12 @@ export default function ProductDetailPage({
                 disabled={outOfStock}
                 onClick={() => {
                   addToCart(product, selectedVariant.id, qty, false);
-                  if (!activeCustomer) {
-                    setAccountPromptOpen(true);
-                    return;
-                  }
-                  router.push("/checkout");
+                  router.push("/cart");
                 }}
                 className="btn-ajmal-outline px-6 py-4 disabled:opacity-40"
               >
-                Buy Now
+                <ShoppingBag className="h-4 w-4" />
+                Add to Cart
               </button>
 
               <button
@@ -398,36 +409,18 @@ export default function ProductDetailPage({
               </button>
             </div>
 
-            {/* Olfactory Pyramid */}
+            {/* Fragrance Notes & Performance (Top Notes, Longevity, Sillage) */}
             <div className="mt-8 border border-[#E6DDD5] bg-[#F8F5F2] p-5">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#654D3E]">
-                <Sparkles className="h-4 w-4" /> Fragrance Pyramid &amp; Performance
+                <Sparkles className="h-4 w-4" /> Fragrance Notes &amp; Performance
               </div>
-              <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Top Notes
-                  </p>
-                  <p className="mt-1 text-xs font-medium text-[#654D3E]">
-                    {product.topNotes.join(", ")}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Heart Notes
-                  </p>
-                  <p className="mt-1 text-xs font-medium text-[#654D3E]">
-                    {product.heartNotes.join(", ")}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Base Notes
-                  </p>
-                  <p className="mt-1 text-xs font-medium text-[#654D3E]">
-                    {product.baseNotes.join(", ")}
-                  </p>
-                </div>
+              <div className="mt-4">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Top Notes
+                </p>
+                <p className="mt-1 text-xs font-medium text-[#654D3E]">
+                  {product.topNotes.join(", ")}
+                </p>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[#E6DDD5] pt-4 text-xs">
@@ -485,8 +478,7 @@ export default function ProductDetailPage({
               </p>
               <p>{product.story}</p>
               <p className="flex items-center gap-1.5 pt-2 text-[#654D3E] font-medium">
-                <ShieldCheck className="h-4 w-4" /> Sealed &amp; dispatched
-                directly from AMIN Perfumes Flagship Boutique
+                <ShieldCheck className="h-4 w-4" /> Within 7 Days Return • Sealed &amp; dispatched directly from AMiN Perfumes
               </p>
             </div>
           </div>
@@ -495,7 +487,7 @@ export default function ProductDetailPage({
         {/* Related Fragrances */}
         <section className="mt-16 border-t border-[#E6DDD5] pt-12">
           <h2 className="font-serif text-3xl font-semibold text-[#654D3E]">
-            You May Also Adore
+            You May Also Like
           </h2>
           <div className="mt-7 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
             {related.map((p) => (

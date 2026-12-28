@@ -31,6 +31,15 @@ export interface ProductVariant {
   heightCm?: number | null;
 }
 
+export interface CategoryConfigItem {
+  slug: string;
+  label: string;
+  subtitle?: string;
+  imageUrl: string;
+  sortOrder: number;
+  isVisible: boolean;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -54,6 +63,7 @@ export interface Product {
   isActive: boolean;
   isFeatured: boolean;
   isNewArrival: boolean;
+  isSingleVariant?: boolean;
   variants: ProductVariant[];
 }
 
@@ -259,4 +269,9 @@ export interface ShopSettings {
   prepaidDiscountPercent?: number;
   codExtraCharge?: number;
   codAdvanceAmount?: number;
+  categoryConfig?: CategoryConfigItem[];
+  promoVideoUrl?: string | null;
+  promoVideoTitle?: string;
+  promoVideoSubtitle?: string;
+  promoVideoLink?: string;
 }

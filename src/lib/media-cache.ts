@@ -6,6 +6,7 @@ const IDB_STORE = "media";
 const IV_KEY = "amin_media_iv_v2";
 const CV_KEY = "amin_catalog_cv_v1";
 const URLS_KEY = "amin_media_urls_v1";
+const SNAPSHOT_KEY = "amin_catalog_snapshot_v1";
 
 const CORE_LOCAL_IMAGES = [
   "/images/hero-gifting-emerald.webp",
@@ -222,7 +223,7 @@ export async function syncStoreMediaCache(opts?: {
                   : "same-origin";
                 const resp = await fetch(u, {
                   mode,
-                  cache: imageChanged ? "reload" : "default",
+                  cache: "default",
                 });
                 if (resp.ok || resp.type === "opaque") {
                   await cache.put(u, resp.clone());
@@ -279,4 +280,108 @@ export async function syncStoreMediaCache(opts?: {
   }
 
   return { isFirstVisit, updated: cvChanged || imageChanged };
+}
+
+export interface CatalogSnapshot<P = unknown, B = unknown, S = unknown> {
+  cv: string;
+  products: P[];
+  banners: B[];
+  settings: S | null;
+  savedAt: number;
+}
+
+export function readCatalogSnapshot<P = unknown, B = unknown, S = unknown>(): CatalogSnapshot<P, B, S> | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CatalogSnapshot<P, B, S>;
+    if (!parsed || typeof parsed.cv !== "string" || !Array.isArray(parsed.products)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCatalogSnapshot<P = unknown, B = unknown, S = unknown>(
+  snapshot: CatalogSnapshot<P, B, S>
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(snapshot));
+  } catch {
+    // ignore storage quota overflow
+  }
+}
+
+/**
+ * Fetches & permanently caches a media binary (such as the compressed Promo Video)
+ * in browser IndexedDB + CacheStorage keyed by its immutable CDN URL so return visits
+ * replay smoothly in 0ms with ZERO Supabase/Cloudflare repeat egress.
+ */
+export async function getCachedMediaObjectUrl(url: string): Promise<string> {
+  const cleanUrl = String(url ?? "").trim();
+  if (!cleanUrl || typeof window === "undefined") return cleanUrl;
+
+  const db = await openMediaIdb();
+  if (db) {
+    try {
+      const existing = await idbGet(db, cleanUrl);
+      if (existing?.blob && existing.blob.size > 0) {
+        return URL.createObjectURL(existing.blob);
+      }
+    } catch {
+      // fall through to fetch
+    }
+  }
+
+  try {
+    const mode: RequestMode = cleanUrl.startsWith("http") ? "cors" : "same-origin";
+    const resp = await fetch(cleanUrl, { mode, cache: "force-cache" });
+    if (resp.ok) {
+      const blob = await resp.blob();
+      if (db && blob.size > 0) {
+        await idbPut(db, {
+          url: cleanUrl,
+          blob,
+          contentType: resp.headers.get("Content-Type") || blob.type || "video/webm",
+          updatedAt: Date.now(),
+        });
+      }
+      if ("caches" in window && blob.size > 0) {
+        try {
+          const cache = await caches.open(MEDIA_CACHE_NAME);
+          await cache.put(
+            cleanUrl,
+            new Response(blob, {
+              status: 200,
+              headers: {
+                "Content-Type": resp.headers.get("Content-Type") || blob.type || "video/webm",
+                "Cache-Control": "public, max-age=31536000, immutable",
+              },
+            })
+          );
+        } catch {
+          // ignore CacheStorage error
+        }
+      }
+      if (blob.size > 0) {
+        return URL.createObjectURL(blob);
+      }
+    }
+  } catch {
+    // ignore and return remote URL fallback
+  } finally {
+    if (db) {
+      try {
+        db.close();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  return cleanUrl;
 }

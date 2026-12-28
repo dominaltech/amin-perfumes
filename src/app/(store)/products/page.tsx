@@ -33,7 +33,18 @@ function ProductsContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { products, wishlistIds } = useAppState();
+  const { products, settings, wishlistIds } = useAppState();
+
+  const categoryList = useMemo(() => {
+    const custom = Array.isArray(settings.categoryConfig)
+      ? settings.categoryConfig
+          .filter((c) => c.isVisible !== false)
+          .slice()
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((c) => c.slug)
+      : [];
+    return custom.length > 0 ? custom : CATEGORIES;
+  }, [settings.categoryConfig]);
 
   const urlCat = searchParams.get("category") ?? "";
   const urlScent = searchParams.get("scent") ?? "";
@@ -300,7 +311,7 @@ function ProductsContent() {
           >
             All Fragrances
           </button>
-          {CATEGORIES.map((cat) => (
+          {categoryList.map((cat) => (
             <button
               key={cat}
               type="button"
@@ -457,7 +468,7 @@ function ProductsContent() {
             >
               All
             </button>
-            {CATEGORIES.map((cat) => (
+            {categoryList.map((cat) => (
               <button
                 key={cat}
                 type="button"

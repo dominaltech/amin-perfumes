@@ -12,7 +12,7 @@ export function StoreFooter() {
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
-    showToast("Subscribed to AMIN Perfumes updates");
+    showToast("Subscribed to AMiN Perfumes updates");
     setEmail("");
   };
 
@@ -102,7 +102,7 @@ export function StoreFooter() {
                   href="/refund-return-policy"
                   className="hover:text-white"
                 >
-                  Refund &amp; Return Policy
+                  Within 7 Days Return Policy
                 </Link>
               </li>
             </ul>

@@ -5,6 +5,7 @@ import {
   getPublicSettings,
   paiseToRupees,
   rupeesToPaise,
+  saveCustomerAddressIfNew,
   QuoteItemInput,
 } from "@/lib/server/domain";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
@@ -81,6 +82,17 @@ export async function POST(req: NextRequest) {
     )}-${Math.floor(100 + Math.random() * 900)}`;
 
     const sb = getSupabaseAdmin();
+    await saveCustomerAddressIfNew(customerId, {
+      label: String(addr.label || "Home"),
+      recipientName: String(addr.recipientName || "").trim(),
+      phone: String(addr.phone || "").trim(),
+      line1: String(addr.line1 || "").trim(),
+      line2: addr.line2 ? String(addr.line2).trim() : undefined,
+      city: String(addr.city || "").trim(),
+      state: String(addr.state || "").trim(),
+      pincode,
+    });
+
     const { data: createdOrder, error: orderErr } = await sb
       .from("Order")
       .insert({

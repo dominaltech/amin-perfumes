@@ -5,7 +5,7 @@ import { ArrowLeft, Mail, MessageCircle, Phone, ShieldCheck } from "lucide-react
 export const metadata = {
   title: "Refund & Return Policy — AMiN Perfumes",
   description:
-    "Read AMiN Perfumes' 7-business-day return and refund policy for damaged, wrong, or defective orders.",
+    "Read AMiN Perfumes' Within 7 Days Return policy for damaged, wrong, or defective orders.",
 };
 
 export default function RefundReturnPolicyPage() {
@@ -41,12 +41,13 @@ export default function RefundReturnPolicyPage() {
         <div className="mt-6 space-y-5 text-sm leading-relaxed text-neutral-700">
           <section>
             <h2 className="font-serif text-xl font-semibold text-[#141414]">
-              1. 7-Business-Day Return Window
+              1. Within 7 Days Return Window
             </h2>
             <p className="mt-1.5">
-              You can request a return or replacement within{" "}
-              <strong>7 business days</strong> of order delivery if the product
-              is damaged, leaking, defective, or different from what you ordered.
+              We offer a hassle-free{" "}
+              <strong>Within 7 Days Return</strong> policy from the date of
+              order delivery if the product is damaged, leaking, defective, or
+              different from what you ordered.
             </p>
           </section>
 

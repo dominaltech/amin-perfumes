@@ -103,7 +103,7 @@ export function CustomerAuthCard({
     <div className="mx-auto max-w-md border border-[#E8E2D7] bg-white p-8 shadow-sm">
       <div className="text-center">
         <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#B88933]">
-          AMIN Perfumes Account
+          AMiN Perfumes Account
         </p>
         <h1 className="mt-2 font-serif text-3xl font-semibold text-[#141414]">
           {mode === "LOGIN"

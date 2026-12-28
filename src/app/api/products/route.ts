@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { paiseToRupees } from "@/lib/server/domain";
+import { normalizeCdnUrl, paiseToRupees } from "@/lib/server/domain";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,9 @@ export async function GET() {
         reviewCount: p.reviewCount ?? 0,
         description: p.description,
         story: p.story ?? "",
-        images: p.images ?? [],
+        images: Array.isArray(p.images)
+          ? (p.images as string[]).map((img) => normalizeCdnUrl(img))
+          : [],
         topNotes: p.topNotes ?? [],
         heartNotes: p.heartNotes ?? [],
         baseNotes: p.baseNotes ?? [],
@@ -46,6 +48,7 @@ export async function GET() {
         isActive: p.isActive,
         isFeatured: p.isFeatured,
         isNewArrival: p.isNewArrival,
+        isSingleVariant: Boolean(p.isSingleVariant),
         variants: variants.map((v) => ({
           id: v.id,
           productId: v.productId,

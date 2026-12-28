@@ -6,6 +6,102 @@ import {
   getShipprimeRuntimeConfig,
   ShipprimeRateOption,
 } from "./shipprime";
+import { CategoryConfigItem } from "@/lib/types";
+
+export const CDN_BASE_URL = (
+  process.env.NEXT_PUBLIC_CDN_BASE_URL || "https://cdn.aminperfumes.in"
+).replace(/\/$/, "");
+
+export function normalizeCdnUrl(url: string | null | undefined): string {
+  const raw = String(url ?? "").trim();
+  if (!raw) return "";
+  const supaPrefix = "/storage/v1/object/public/amin-media/";
+  const idx = raw.indexOf(supaPrefix);
+  if (idx !== -1 && raw.includes(".supabase.co/storage/v1/object/public/amin-media/")) {
+    return `${CDN_BASE_URL}/amin-media/${raw.slice(idx + supaPrefix.length)}`;
+  }
+  return raw;
+}
+
+export const DEFAULT_CATEGORY_CONFIG: CategoryConfigItem[] = [
+  { slug: "Oud", label: "Oud Series", subtitle: "Aged Assam & Cambodi Agarwood", imageUrl: "", sortOrder: 1, isVisible: true },
+  { slug: "Attar", label: "Pure Attar", subtitle: "Concentrated Perfume Oils", imageUrl: "", sortOrder: 2, isVisible: true },
+  { slug: "Men", label: "Men", subtitle: "Woody, Marine & Spicy EDPs", imageUrl: "", sortOrder: 3, isVisible: true },
+  { slug: "Women", label: "Women", subtitle: "Saffron, Rose & Floral Extraits", imageUrl: "", sortOrder: 4, isVisible: true },
+  { slug: "Unisex", label: "Unisex", subtitle: "Signature Musk & Oud Blends", imageUrl: "", sortOrder: 5, isVisible: true },
+  { slug: "Bakhoor", label: "Bakhoor", subtitle: "Home Incense & Brass Burners", imageUrl: "", sortOrder: 6, isVisible: true },
+  { slug: "Gift Sets", label: "Gift Sets", subtitle: "Velvet Coffrets & Discovery Boxes", imageUrl: "", sortOrder: 7, isVisible: true },
+  { slug: "Items", label: "Items", subtitle: "Standalone Luxury Essentials", imageUrl: "", sortOrder: 8, isVisible: true },
+  { slug: "Accessories", label: "Accessories", subtitle: "Atomizers & Crystal Flacons", imageUrl: "", sortOrder: 9, isVisible: true },
+];
+
+export async function saveCustomerAddressIfNew(
+  customerId: string,
+  addr: {
+    label?: string;
+    recipientName?: string;
+    phone?: string;
+    line1: string;
+    line2?: string;
+    city: string;
+    state: string;
+    pincode: string;
+  }
+) {
+  const sb = getSupabaseAdmin();
+  const { data: existingAddrs } = await sb
+    .from("Address")
+    .select("id, line1, pincode")
+    .eq("customerId", customerId);
+
+  const normalizedLine1 = String(addr.line1 ?? "").trim().toLowerCase();
+  const normalizedPin = String(addr.pincode ?? "").trim();
+  const matchedAddr = (existingAddrs ?? []).find(
+    (a) =>
+      String(a.line1 || "").trim().toLowerCase() === normalizedLine1 &&
+      String(a.pincode || "").trim() === normalizedPin
+  );
+
+  await sb
+    .from("Address")
+    .update({ isDefault: false })
+    .eq("customerId", customerId);
+
+  if (matchedAddr) {
+    await sb
+      .from("Address")
+      .update({
+        recipientName: String(addr.recipientName || "").trim(),
+        phone: String(addr.phone || "").replace(/\D/g, "").slice(-10),
+        line2: addr.line2 ? String(addr.line2).trim() : null,
+        city: String(addr.city || "").trim(),
+        state: String(addr.state || "").trim(),
+        isDefault: true,
+      })
+      .eq("id", matchedAddr.id);
+  } else {
+    await sb.from("Address").insert({
+      customerId,
+      label: String(addr.label || "Home"),
+      recipientName: String(addr.recipientName || "").trim(),
+      phone: String(addr.phone || "").replace(/\D/g, "").slice(-10),
+      line1: String(addr.line1 || "").trim(),
+      line2: addr.line2 ? String(addr.line2).trim() : null,
+      city: String(addr.city || "").trim(),
+      state: String(addr.state || "").trim(),
+      pincode: normalizedPin,
+      isDefault: true,
+    });
+  }
+
+  if (addr.recipientName?.trim()) {
+    await sb
+      .from("Customer")
+      .update({ name: addr.recipientName.trim() })
+      .eq("id", customerId)
+      .in("name", ["Customer", "customer", ""]);
+  }
+}
 
 export const paiseToRupees = (paise: number | null | undefined): number =>
   Math.round((paise ?? 0) / 100);
@@ -63,8 +159,30 @@ export async function getPublicSettings() {
       prepaidDiscountPercent: 0,
       codExtraCharge: 0,
       codAdvanceAmount: 0,
+      categoryConfig: DEFAULT_CATEGORY_CONFIG,
+      promoVideoUrl: null,
+      promoVideoTitle: "Crafted for Lasting Presence",
+      promoVideoSubtitle:
+        "Concentrated extraits, pure attars & signature scents aged to perfection.",
+      promoVideoLink: "/products?category=Attar",
     };
   }
+
+  const rawCategories = Array.isArray(data.categoryConfig)
+    ? (data.categoryConfig as CategoryConfigItem[])
+    : [];
+  const categoryConfig = (
+    rawCategories.length > 0 ? rawCategories : DEFAULT_CATEGORY_CONFIG
+  )
+    .map((c, idx) => ({
+      slug: String(c.slug ?? ""),
+      label: String(c.label ?? c.slug ?? ""),
+      subtitle: c.subtitle ? String(c.subtitle) : "",
+      imageUrl: normalizeCdnUrl(c.imageUrl),
+      sortOrder: Number(c.sortOrder ?? idx + 1),
+      isVisible: c.isVisible !== false,
+    }))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
   return {
     shopName: data.shopName,
@@ -114,6 +232,18 @@ export async function getPublicSettings() {
     prepaidDiscountPercent: Number(data.prepaidDiscountPercent ?? 0),
     codExtraCharge: paiseToRupees(Number(data.codExtraChargePaise ?? 0)),
     codAdvanceAmount: paiseToRupees(Number(data.codAdvanceAmountPaise ?? 0)),
+    categoryConfig,
+    promoVideoUrl: data.promoVideoUrl
+      ? normalizeCdnUrl(String(data.promoVideoUrl))
+      : null,
+    promoVideoTitle: String(
+      data.promoVideoTitle ?? "Crafted for Lasting Presence"
+    ),
+    promoVideoSubtitle: String(
+      data.promoVideoSubtitle ??
+        "Concentrated extraits, pure attars & signature scents aged to perfection."
+    ),
+    promoVideoLink: String(data.promoVideoLink ?? "/products?category=Attar"),
   };
 }
 

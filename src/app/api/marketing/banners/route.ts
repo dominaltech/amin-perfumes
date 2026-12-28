@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { normalizeCdnUrl } from "@/lib/server/domain";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,17 @@ export async function GET() {
     if (error) {
       return NextResponse.json({ message: error.message }, { status: 500 });
     }
-    return NextResponse.json(data ?? [], {
-      headers: {
-        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
-      },
-    });
+    return NextResponse.json(
+      (data ?? []).map((b) => ({
+        ...b,
+        image: normalizeCdnUrl(b.image),
+      })),
+      {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
+    );
   } catch (err) {
     return NextResponse.json(
       { message: err instanceof Error ? err.message : "Failed to load banners" },

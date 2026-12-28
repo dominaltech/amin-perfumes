@@ -113,12 +113,36 @@ export function StoreHeader() {
   const pathname = usePathname();
   const {
     products,
+    settings,
     cartCount,
     wishlistIds,
     setCartDrawerOpen,
     activeCustomer,
     addToCart,
   } = useAppState();
+
+  const sortedMenuCategories = useMemo(() => {
+    const custom = Array.isArray(settings.categoryConfig)
+      ? settings.categoryConfig
+        .filter((c) => c.isVisible !== false)
+        .slice()
+        .sort((a, b) => a.sortOrder - b.sortOrder)
+      : [];
+
+    if (custom.length === 0) return MENU_CATEGORIES;
+
+    return [
+      MENU_CATEGORIES[0],
+      ...custom.map((c) => ({
+        label: c.label,
+        subtitle: c.subtitle || "Explore Luxury Fragrances",
+        href: `/products?category=${encodeURIComponent(c.slug)}`,
+        category: c.slug,
+        imageUrl: c.imageUrl || "",
+      })),
+      MENU_CATEGORIES[MENU_CATEGORIES.length - 1],
+    ];
+  }, [settings.categoryConfig]);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -190,260 +214,250 @@ export function StoreHeader() {
   return (
     <>
       <header
-        className={`${
-          isHome ? "fixed top-0 left-0 right-0" : "sticky top-0"
-        } z-40 w-full`}
+        className={`${isHome ? "fixed top-0 left-0 right-0" : "sticky top-0"
+          } z-40 w-full`}
       >
-      {/* Announcement Strip — keeps constant height on sticky pages so scroll never shivers */}
-      <div
-        className={`overflow-hidden bg-white text-[11px] text-[#654D3E] ${
-          isHome
-            ? scrolled
-              ? "h-0 border-b-0 py-0 opacity-0 transition-opacity duration-200"
-              : "border-b border-neutral-100 px-4 py-1.5 opacity-100 transition-opacity duration-200"
-            : "border-b border-neutral-100 px-4 py-1.5 opacity-100"
-        }`}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-          <span className="hidden md:inline text-[10.5px] font-medium text-neutral-500">
-            Pan-India Express Shipping
-          </span>
-          <p className="mx-auto text-center font-medium truncate">
-            <span className="text-[#8C705F]">✦</span> Loved. Rated. Repeated.{" "}
-            <Link
-              href="/products?sort=bestsellers"
-              className="underline underline-offset-2 hover:text-[#8C705F]"
-            >
-              Shop Bestsellers
-            </Link>{" "}
-            <span className="text-[#8C705F]">✦</span>
-          </p>
-          <div className="hidden md:flex items-center gap-3 text-[10.5px] font-medium text-neutral-600">
-            <Link href="/orders" className="hover:text-[#654D3E]">
-              Track Order
-            </Link>
+        {/* Announcement Strip — keeps constant height on sticky pages so scroll never shivers */}
+        <div
+          className={`overflow-hidden bg-white text-[11px] text-[#654D3E] ${isHome
+              ? scrolled
+                ? "h-0 border-b-0 py-0 opacity-0 transition-opacity duration-200"
+                : "border-b border-neutral-100 px-4 py-1.5 opacity-100 transition-opacity duration-200"
+              : "border-b border-neutral-100 px-4 py-1.5 opacity-100"
+            }`}
+        >
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+            <span className="hidden md:inline text-[10.5px] font-medium text-neutral-500">
+              Pan-India Express Shipping
+            </span>
+            <p className="mx-auto text-center font-medium truncate">
+              <span className="text-[#8C705F]">✦</span> Loved. Rated. Repeated.{" "}
+              <Link
+                href="/products?sort=bestsellers"
+                className="underline underline-offset-2 hover:text-[#8C705F]"
+              >
+                Shop Bestsellers
+              </Link>{" "}
+              <span className="text-[#8C705F]">✦</span>
+            </p>
+            <div className="hidden md:flex items-center gap-3 text-[10.5px] font-medium text-neutral-600">
+              <Link href="/orders" className="hover:text-[#654D3E]">
+                Track Order
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Main Nav Bar — Transparent Directly On Pics at top, Frosted Glassmorphism on Scroll */}
-      <div
-        className={`transition-colors duration-200 ${
-          transparentMode
-            ? "bg-transparent text-white border-b border-transparent"
-            : "bg-white/90 backdrop-blur-md text-[#654D3E] border-b border-black/8 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
-        }`}
-      >
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:h-[68px] lg:px-8">
-          <div className="flex items-center gap-1.5 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open categories menu"
-              className={`p-1.5 transition-colors cursor-pointer ${
-                transparentMode
-                  ? "text-white hover:text-[#EFE9E3]"
-                  : "text-[#654D3E] hover:text-[#8C705F]"
-              }`}
-            >
-              <Menu className="h-[20px] w-[20px] stroke-[1.7]" />
-            </button>
+        {/* Main Nav Bar — Transparent Directly On Pics at top, Frosted Glassmorphism on Scroll */}
+        <div
+          className={`transition-colors duration-200 ${transparentMode
+              ? "bg-transparent text-white border-b border-transparent"
+              : "bg-white/90 backdrop-blur-md text-[#654D3E] border-b border-black/8 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
+            }`}
+        >
+          <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:h-[68px] lg:px-8">
+            <div className="flex items-center gap-1.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Open categories menu"
+                className={`p-1.5 transition-colors cursor-pointer ${transparentMode
+                    ? "text-white hover:text-[#EFE9E3]"
+                    : "text-[#654D3E] hover:text-[#8C705F]"
+                  }`}
+              >
+                <Menu className="h-[20px] w-[20px] stroke-[1.7]" />
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search perfumes"
-              className={`p-1.5 transition-colors lg:hidden cursor-pointer ${
-                transparentMode
-                  ? "text-white hover:text-[#EFE9E3]"
-                  : "text-[#654D3E] hover:text-[#8C705F]"
-              }`}
-            >
-              <Search className="h-[19px] w-[19px] stroke-[1.7]" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search perfumes"
+                className={`p-1.5 transition-colors lg:hidden cursor-pointer ${transparentMode
+                    ? "text-white hover:text-[#EFE9E3]"
+                    : "text-[#654D3E] hover:text-[#8C705F]"
+                  }`}
+              >
+                <Search className="h-[19px] w-[19px] stroke-[1.7]" />
+              </button>
 
-            <Link href="/" className="hidden lg:flex items-center gap-2 ml-1 shrink-0">
+              <Link href="/" className="hidden lg:flex items-center gap-2 ml-1 shrink-0">
+                <AminBrandLogo
+                  variant="mark"
+                  className={`h-7 w-auto shrink-0 transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
+                    }`}
+                />
+                <span
+                  className={`font-serif text-xl font-semibold tracking-[0.24em] leading-none transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
+                    }`}
+                >
+                  AMiN
+                </span>
+              </Link>
+            </div>
+
+            {/* Mobile Centered Brand Logo */}
+            <Link href="/" className="flex items-center gap-1.5 shrink-0 lg:hidden">
               <AminBrandLogo
                 variant="mark"
-                className={`h-7 w-auto shrink-0 transition-colors ${
-                  transparentMode ? "text-white" : "text-[#654D3E]"
-                }`}
+                className={`h-6 w-auto shrink-0 transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
+                  }`}
               />
               <span
-                className={`font-serif text-xl font-semibold tracking-[0.24em] leading-none transition-colors ${
-                  transparentMode ? "text-white" : "text-[#654D3E]"
-                }`}
+                className={`font-serif text-lg font-semibold tracking-[0.22em] leading-none transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
+                  }`}
               >
-                AMIN
+                AMiN
               </span>
             </Link>
-          </div>
 
-          {/* Mobile Centered Brand Logo */}
-          <Link href="/" className="flex items-center gap-1.5 shrink-0 lg:hidden">
-            <AminBrandLogo
-              variant="mark"
-              className={`h-6 w-auto shrink-0 transition-colors ${
-                transparentMode ? "text-white" : "text-[#654D3E]"
-              }`}
-            />
-            <span
-              className={`font-serif text-lg font-semibold tracking-[0.22em] leading-none transition-colors ${
-                transparentMode ? "text-white" : "text-[#654D3E]"
-              }`}
-            >
-              AMIN
-            </span>
-          </Link>
-
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-7">
-            {NAV_ITEMS.map((item) =>
-              item.children ? (
-                <div
-                  key={item.label}
-                  className="relative"
-                  onMouseEnter={() => setMegaOpen(true)}
-                  onMouseLeave={() => setMegaOpen(false)}
-                >
+            {/* Desktop Navigation */}
+            <nav className="hidden lg:flex items-center gap-7">
+              {NAV_ITEMS.map((item) =>
+                item.children ? (
+                  <div
+                    key={item.label}
+                    className="relative"
+                    onMouseEnter={() => setMegaOpen(true)}
+                    onMouseLeave={() => setMegaOpen(false)}
+                  >
+                    <Link
+                      href={item.href}
+                      className={`inline-flex items-center gap-1 py-5 text-[11.5px] font-medium uppercase tracking-[0.12em] transition-colors ${transparentMode
+                          ? "text-white hover:text-[#EFE9E3]"
+                          : "text-[#654D3E] hover:text-[#8C705F]"
+                        }`}
+                    >
+                      {item.label}
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </Link>
+                    {megaOpen && (
+                      <div className="animate-fade-up absolute left-0 top-full w-64 border border-[#E6DDD5] bg-white/95 backdrop-blur-xl p-3.5 shadow-xl text-[#654D3E]">
+                        <p className="mb-2 px-2 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#8C705F]">
+                          Fragrances
+                        </p>
+                        <div className="flex flex-col gap-1">
+                          {sortedMenuCategories
+                            .filter((c) => Boolean(c.category))
+                            .map((sub) => {
+                              const customImg =
+                                "imageUrl" in sub ? String(sub.imageUrl ?? "") : "";
+                              const subImg =
+                                customImg ||
+                                products.find(
+                                  (p) =>
+                                    p.isActive &&
+                                    p.category === sub.category &&
+                                    Boolean(p.images?.[0])
+                                )?.images[0] ||
+                                "";
+                              return (
+                                <Link
+                                  key={sub.label}
+                                  href={sub.href}
+                                  onClick={() => setMegaOpen(false)}
+                                  className="flex items-center gap-2.5 rounded-xs px-2 py-1.5 text-xs font-medium text-[#654D3E] hover:bg-[#F8F5F2] hover:text-[#654D3E]"
+                                >
+                                  {subImg ? (
+                                    <img
+                                      src={subImg}
+                                      alt={sub.label}
+                                      className="h-7 w-7 rounded-full object-cover bg-[#F8F5F2]"
+                                    />
+                                  ) : (
+                                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F8F5F2] font-serif text-[10px] font-semibold text-[#654D3E]">
+                                      {sub.label.slice(0, 2).toUpperCase()}
+                                    </span>
+                                  )}
+                                  <span>{sub.label}</span>
+                                </Link>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
                   <Link
+                    key={item.label}
                     href={item.href}
-                    className={`inline-flex items-center gap-1 py-5 text-[11.5px] font-medium uppercase tracking-[0.12em] transition-colors ${
-                      transparentMode
+                    className={`py-2 text-[11.5px] font-medium uppercase tracking-[0.12em] transition-colors ${transparentMode
                         ? "text-white hover:text-[#EFE9E3]"
                         : "text-[#654D3E] hover:text-[#8C705F]"
-                    }`}
+                      }`}
                   >
                     {item.label}
-                    <ChevronDown className="h-3.5 w-3.5" />
                   </Link>
-                  {megaOpen && (
-                    <div className="animate-fade-up absolute left-0 top-full w-64 border border-[#E6DDD5] bg-white/95 backdrop-blur-xl p-3.5 shadow-xl text-[#654D3E]">
-                      <p className="mb-2 px-2 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-[#8C705F]">
-                        Fragrances
-                      </p>
-                      <div className="flex flex-col gap-1">
-                        {item.children.map((sub) => {
-                          const subImg =
-                            products.find(
-                              (p) =>
-                                p.isActive &&
-                                p.category === sub.category &&
-                                Boolean(p.images?.[0])
-                            )?.images[0] ?? "";
-                          return (
-                            <Link
-                              key={sub.label}
-                              href={sub.href}
-                              onClick={() => setMegaOpen(false)}
-                              className="flex items-center gap-2.5 rounded-xs px-2 py-1.5 text-xs font-medium text-[#654D3E] hover:bg-[#F8F5F2] hover:text-[#654D3E]"
-                            >
-                              {subImg ? (
-                                <img
-                                  src={subImg}
-                                  alt={sub.label}
-                                  className="h-7 w-7 rounded-full object-cover bg-[#F8F5F2]"
-                                />
-                              ) : (
-                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F8F5F2] font-serif text-[10px] font-semibold text-[#654D3E]">
-                                  {sub.label.slice(0, 2).toUpperCase()}
-                                </span>
-                              )}
-                              <span>{sub.label}</span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  className={`py-2 text-[11.5px] font-medium uppercase tracking-[0.12em] transition-colors ${
-                    transparentMode
-                      ? "text-white hover:text-[#EFE9E3]"
-                      : "text-[#654D3E] hover:text-[#8C705F]"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              )
-            )}
-          </nav>
-
-          {/* Right Utility Icons — Clean Icon-Only Bag with Number Badge */}
-          <div className="flex items-center gap-1 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search perfumes"
-              className={`hidden lg:inline-flex p-2 transition-colors cursor-pointer ${
-                transparentMode
-                  ? "text-white hover:text-[#EFE9E3]"
-                  : "text-[#654D3E] hover:text-[#8C705F]"
-              }`}
-            >
-              <Search className="h-[18px] w-[18px] stroke-[1.7]" />
-            </button>
-
-            <Link
-              href={activeCustomer ? "/profile" : "/login"}
-              aria-label="Customer account"
-              className={`inline-flex items-center gap-1.5 p-1.5 sm:p-2 transition-colors ${
-                transparentMode
-                  ? "text-white hover:text-[#EFE9E3]"
-                  : "text-[#654D3E] hover:text-[#8C705F]"
-              }`}
-            >
-              <User className="h-[19px] w-[19px] stroke-[1.7]" />
-              <span className="hidden xl:inline text-[11px] font-medium max-w-20 truncate">
-                {activeCustomer ? activeCustomer.name.split(" ")[0] : "Account"}
-              </span>
-            </Link>
-
-            <Link
-              href="/products?wishlist=1"
-              aria-label="Wishlist"
-              className={`relative p-1.5 sm:p-2 transition-colors ${
-                transparentMode
-                  ? "text-white hover:text-[#EFE9E3]"
-                  : "text-[#654D3E] hover:text-[#8C705F]"
-              }`}
-            >
-              <Heart className="h-[19px] w-[19px] stroke-[1.7]" />
-              {wishlistIds.length > 0 && (
-                <span className="absolute right-0 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#8C705F] px-1 text-[9px] font-bold text-white">
-                  {wishlistIds.length}
-                </span>
+                )
               )}
-            </Link>
+            </nav>
 
-            <button
-              type="button"
-              onClick={() => setCartDrawerOpen(true)}
-              aria-label="Open shopping cart"
-              className={`relative p-1.5 sm:p-2 transition-colors cursor-pointer ${
-                transparentMode
-                  ? "text-white hover:text-[#EFE9E3]"
-                  : "text-[#654D3E] hover:text-[#8C705F]"
-              }`}
-            >
-              <ShoppingBag className="h-[19px] w-[19px] stroke-[1.7]" />
-              <span
-                className={`absolute right-0 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold ${
-                  transparentMode
-                    ? "bg-[#EFE9E3] text-[#654D3E]"
-                    : "bg-[#654D3E] text-white"
-                }`}
+            {/* Right Utility Icons — Clean Icon-Only Bag with Number Badge */}
+            <div className="flex items-center gap-1 sm:gap-2.5">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Search perfumes"
+                className={`hidden lg:inline-flex p-2 transition-colors cursor-pointer ${transparentMode
+                    ? "text-white hover:text-[#EFE9E3]"
+                    : "text-[#654D3E] hover:text-[#8C705F]"
+                  }`}
               >
-                {cartCount}
-              </span>
-            </button>
+                <Search className="h-[18px] w-[18px] stroke-[1.7]" />
+              </button>
+
+              <Link
+                href={activeCustomer ? "/profile" : "/login"}
+                aria-label="Customer account"
+                className={`inline-flex items-center gap-1.5 p-1.5 sm:p-2 transition-colors ${transparentMode
+                    ? "text-white hover:text-[#EFE9E3]"
+                    : "text-[#654D3E] hover:text-[#8C705F]"
+                  }`}
+              >
+                <User className="h-[19px] w-[19px] stroke-[1.7]" />
+                <span className="hidden xl:inline text-[11px] font-medium max-w-20 truncate">
+                  {activeCustomer ? activeCustomer.name.split(" ")[0] : "Account"}
+                </span>
+              </Link>
+
+              <Link
+                href="/products?wishlist=1"
+                aria-label="Wishlist"
+                className={`relative p-1.5 sm:p-2 transition-colors ${transparentMode
+                    ? "text-white hover:text-[#EFE9E3]"
+                    : "text-[#654D3E] hover:text-[#8C705F]"
+                  }`}
+              >
+                <Heart className="h-[19px] w-[19px] stroke-[1.7]" />
+                {wishlistIds.length > 0 && (
+                  <span className="absolute right-0 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#8C705F] px-1 text-[9px] font-bold text-white">
+                    {wishlistIds.length}
+                  </span>
+                )}
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setCartDrawerOpen(true)}
+                aria-label="Open shopping cart"
+                className={`relative p-1.5 sm:p-2 transition-colors cursor-pointer ${transparentMode
+                    ? "text-white hover:text-[#EFE9E3]"
+                    : "text-[#654D3E] hover:text-[#8C705F]"
+                  }`}
+              >
+                <ShoppingBag className="h-[19px] w-[19px] stroke-[1.7]" />
+                <span
+                  className={`absolute right-0 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold ${transparentMode
+                      ? "bg-[#EFE9E3] text-[#654D3E]"
+                      : "bg-[#654D3E] text-white"
+                    }`}
+                >
+                  {cartCount}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
       </header>
 
@@ -458,7 +472,7 @@ export function StoreHeader() {
                   className="h-7 w-auto shrink-0 text-[#654D3E]"
                 />
                 <span className="font-serif text-xl font-semibold tracking-[0.22em] text-[#654D3E]">
-                  AMIN
+                  AMiN
                 </span>
               </div>
               <button
@@ -473,17 +487,21 @@ export function StoreHeader() {
 
             <div className="flex-1 overflow-y-auto overscroll-contain bg-white px-4 py-4">
               <div className="space-y-2">
-                {MENU_CATEGORIES.map((cat) => {
+                {sortedMenuCategories.map((cat) => {
+                  const customImg =
+                    "imageUrl" in cat ? String(cat.imageUrl ?? "") : "";
                   const catImg =
+                    customImg ||
                     (cat.category
                       ? products.find(
-                          (p) =>
-                            p.isActive &&
-                            p.category === cat.category &&
-                            Boolean(p.images?.[0])
-                        )
+                        (p) =>
+                          p.isActive &&
+                          p.category === cat.category &&
+                          Boolean(p.images?.[0])
+                      )
                       : products.find((p) => p.isActive && Boolean(p.images?.[0]))
-                    )?.images[0] ?? "";
+                    )?.images[0] ||
+                    "";
                   return (
                     <Link
                       key={cat.label}

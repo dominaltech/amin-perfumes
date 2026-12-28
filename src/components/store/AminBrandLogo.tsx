@@ -84,7 +84,7 @@ const VIEWBOXES: Record<LogoVariant, string> = {
 export function AminBrandLogo({
   variant = "compact",
   className = "h-10 w-auto",
-  label = "AMIN Perfumes",
+  label = "AMiN Perfumes",
 }: {
   variant?: LogoVariant;
   className?: string;

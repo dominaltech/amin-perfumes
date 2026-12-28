@@ -1,16 +1,18 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Film,
   Sparkles,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { ProductCard } from "@/components/store/ProductCard";
-import { BannerAd } from "@/lib/types";
+import { getCachedMediaObjectUrl } from "@/lib/media-cache";
+import { BannerAd, CategoryConfigItem } from "@/lib/types";
 
 const FALLBACK_HERO_SLIDES: BannerAd[] = [
   {
@@ -105,31 +107,14 @@ const FALLBACK_HERO_SLIDES: BannerAd[] = [
   },
 ];
 
-const FALLBACK_MID_PROMO: BannerAd = {
-  id: "fallback-bn-7",
-  eyebrow: "ARTISANAL DISTILLATION SINCE 1978",
-  title: "From Copper Degs to Crystal Flacons",
-  subtitle:
-    "Discover traditional steam-distilled Kannauj attars and pure Dahn Al Oudh crafted with pure botanical extracts.",
-  ctaLabel: "Discover Pure Attars",
-  link: "/products?category=Attar",
-  image: "/images/heritage-craft.webp",
-  theme: "dark",
-  position: "MID_PROMO",
-  startDate: "2026-01-01",
-  endDate: "2027-12-31",
-  sortOrder: 7,
-  isActive: true,
-};
-
-const CATEGORY_TILES = [
-  { name: "Oud Series", category: "Oud", href: "/products?category=Oud" },
-  { name: "Pure Attar", category: "Attar", href: "/products?category=Attar" },
-  { name: "Men", category: "Men", href: "/products?category=Men" },
-  { name: "Women", category: "Women", href: "/products?category=Women" },
-  { name: "Unisex", category: "Unisex", href: "/products?category=Unisex" },
-  { name: "Bakhoor", category: "Bakhoor", href: "/products?category=Bakhoor" },
-  { name: "Gift Sets", category: "Gift Sets", href: "/products?category=Gift+Sets" },
+const DEFAULT_CATEGORY_TILES: CategoryConfigItem[] = [
+  { slug: "Oud", label: "Oud Series", imageUrl: "", sortOrder: 1, isVisible: true },
+  { slug: "Attar", label: "Pure Attar", imageUrl: "", sortOrder: 2, isVisible: true },
+  { slug: "Men", label: "Men", imageUrl: "", sortOrder: 3, isVisible: true },
+  { slug: "Women", label: "Women", imageUrl: "", sortOrder: 4, isVisible: true },
+  { slug: "Unisex", label: "Unisex", imageUrl: "", sortOrder: 5, isVisible: true },
+  { slug: "Bakhoor", label: "Bakhoor", imageUrl: "", sortOrder: 6, isVisible: true },
+  { slug: "Gift Sets", label: "Gift Sets", imageUrl: "", sortOrder: 7, isVisible: true },
 ];
 
 const BESTSELLER_TABS = [
@@ -141,15 +126,55 @@ const BESTSELLER_TABS = [
 ] as const;
 
 export default function HomePage() {
-  const { loading, banners, products } = useAppState();
+  const { loading, banners, products, settings } = useAppState();
   const dbHeroSlides = banners
     .filter((b) => b.isActive && b.position === "HERO")
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const heroSlides =
     dbHeroSlides.length > 0 ? dbHeroSlides : FALLBACK_HERO_SLIDES;
-  const midPromo =
-    banners.find((b) => b.isActive && b.position === "MID_PROMO") ??
-    FALLBACK_MID_PROMO;
+
+  const categoryTiles = useMemo(() => {
+    const src =
+      Array.isArray(settings.categoryConfig) &&
+      settings.categoryConfig.length > 0
+        ? settings.categoryConfig
+        : DEFAULT_CATEGORY_TILES;
+    return src
+      .filter((c) => c.isVisible !== false)
+      .slice()
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [settings.categoryConfig]);
+
+  const promoVideoRemoteUrl = (settings.promoVideoUrl ?? "").trim();
+  const [cachedVideoSrc, setCachedVideoSrc] = useState<string>("");
+
+  useEffect(() => {
+    let revokedUrl: string | null = null;
+    let cancelled = false;
+    if (!promoVideoRemoteUrl) {
+      setCachedVideoSrc("");
+      return;
+    }
+    setCachedVideoSrc(promoVideoRemoteUrl);
+    getCachedMediaObjectUrl(promoVideoRemoteUrl)
+      .then((resolvedUrl) => {
+        if (cancelled) {
+          if (resolvedUrl.startsWith("blob:")) URL.revokeObjectURL(resolvedUrl);
+          return;
+        }
+        if (resolvedUrl.startsWith("blob:")) {
+          revokedUrl = resolvedUrl;
+        }
+        setCachedVideoSrc(resolvedUrl);
+      })
+      .catch(() => {
+        // fallback stays remote URL
+      });
+    return () => {
+      cancelled = true;
+      if (revokedUrl) URL.revokeObjectURL(revokedUrl);
+    };
+  }, [promoVideoRemoteUrl]);
 
   const [slideIdx, setSlideIdx] = useState(0);
   const [bestsellerTab, setBestsellerTab] = useState<string>("ALL");
@@ -394,15 +419,17 @@ export default function HomePage() {
           </div>
 
           <div className="no-scrollbar mt-7 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-2 lg:grid lg:grid-cols-7 lg:gap-4 lg:overflow-visible">
-            {CATEGORY_TILES.map((cat) => {
+            {categoryTiles.map((cat) => {
               const catImg =
+                cat.imageUrl ||
                 activeProducts.find(
-                  (p) => p.category === cat.category && Boolean(p.images?.[0])
-                )?.images[0] ?? "";
+                  (p) => p.category === cat.slug && Boolean(p.images?.[0])
+                )?.images[0] ||
+                "";
               return (
                 <Link
-                  key={cat.name}
-                  href={cat.href}
+                  key={`${cat.slug}-${cat.label}`}
+                  href={`/products?category=${encodeURIComponent(cat.slug)}`}
                   className="group flex w-24 shrink-0 snap-start flex-col items-center text-center sm:w-28 lg:w-auto"
                 >
                   <div className="aspect-square w-full overflow-hidden rounded-full border border-[#E6DDD5] bg-white p-1 transition-all duration-300 group-hover:border-[#654D3E]">
@@ -410,20 +437,20 @@ export default function HomePage() {
                       {catImg ? (
                         <img
                           src={catImg}
-                          alt={cat.name}
+                          alt={cat.label}
                           loading="eager"
                           decoding="async"
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#F8F5F2] to-[#EFE9E3] font-serif text-lg font-semibold text-[#654D3E]">
-                          {cat.name.slice(0, 2).toUpperCase()}
+                          {cat.label.slice(0, 2).toUpperCase()}
                         </div>
                       )}
                     </div>
                   </div>
                   <h3 className="mt-2.5 text-xs font-semibold text-[#654D3E]">
-                    {cat.name}
+                    {cat.label}
                   </h3>
                 </Link>
               );
@@ -432,80 +459,89 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Unique Editorial Heritage Showcase */}
-      {midPromo && (
-        <section className="bg-[#2B1D16] py-14 sm:py-20 text-white">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid items-center gap-8 lg:grid-cols-12">
-              <div className="relative lg:col-span-6">
-                <div className="overflow-hidden border border-white/15 bg-[#1F140F] p-2 shadow-2xl">
-                  <img
-                    src={midPromo.image}
-                    alt={midPromo.title}
-                    className="aspect-[16/10] w-full object-cover"
+      {/* 4. Promo Video Showcase (Admin-Uploaded, Browser-Cached) */}
+      <section className="bg-[#2B1D16] py-14 sm:py-20 text-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-8 lg:grid-cols-12">
+            <div className="relative lg:col-span-7">
+              <div className="overflow-hidden border border-white/15 bg-[#1A120E] p-1.5 shadow-2xl">
+                {cachedVideoSrc ? (
+                  <video
+                    key={cachedVideoSrc}
+                    src={cachedVideoSrc}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    controls
+                    preload="auto"
+                    className="aspect-[16/9] w-full bg-black object-cover"
                   />
-                </div>
-                <div className="absolute bottom-5 left-5 border border-white/25 bg-[#2B1D16]/80 px-3.5 py-2 backdrop-blur-md">
-                  <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-[#EFE9E3]">
-                    Kannauj &amp; Assam
+                ) : (
+                  <div className="flex aspect-[16/9] w-full flex-col items-center justify-center bg-gradient-to-br from-[#2B1D16] via-[#1F140F] to-[#120C09] p-6 text-center">
+                    <Film className="mb-3 h-10 w-10 text-[#C4B3A6]" />
+                    <p className="font-serif text-xl text-white">
+                      {settings.promoVideoTitle || "The Art of Royal Blending"}
+                    </p>
+                    <p className="mt-1 max-w-md text-xs text-[#C4B3A6]">
+                      Experience pure Assam Oud, Kannauj attars, and luxury creations from AMiN Perfumes.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 lg:pl-4">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C4B3A6]">
+                <Sparkles className="h-3.5 w-3.5" /> SIGNATURE SHOWCASE
+              </span>
+              <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold leading-tight">
+                {settings.promoVideoTitle || "The Art of Royal Blending"}
+              </h2>
+              <p className="mt-3 text-xs sm:text-sm leading-relaxed text-[#E8DFD7]">
+                {settings.promoVideoSubtitle ||
+                  "Crafted in Solapur with heritage Kannauj distillations and aged Assam Oud."}
+              </p>
+
+              <div className="mt-6 grid grid-cols-3 gap-3 border-y border-white/15 py-4 text-center">
+                <div>
+                  <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
+                    100%
                   </p>
-                  <p className="font-serif text-sm text-white">
-                    Small-Batch Copper Deg Craft
+                  <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
+                    Pure Botanical Oils
+                  </p>
+                </div>
+                <div className="border-x border-white/15 px-2">
+                  <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
+                    7 Days
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
+                    Easy Return Policy
+                  </p>
+                </div>
+                <div>
+                  <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
+                    14+ Hrs
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
+                    Skin Longevity
                   </p>
                 </div>
               </div>
 
-              <div className="lg:col-span-6 lg:pl-6">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C4B3A6]">
-                  <Sparkles className="h-3.5 w-3.5" /> {midPromo.eyebrow}
-                </span>
-                <h2 className="mt-2 font-serif text-3xl sm:text-4xl lg:text-5xl font-semibold leading-tight">
-                  {midPromo.title}
-                </h2>
-                <p className="mt-3 text-xs sm:text-sm leading-relaxed text-[#E8DFD7]">
-                  {midPromo.subtitle}
-                </p>
-
-                <div className="mt-6 grid grid-cols-3 gap-3 border-y border-white/15 py-4 text-center">
-                  <div>
-                    <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
-                      100%
-                    </p>
-                    <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
-                      Pure Botanical Oils
-                    </p>
-                  </div>
-                  <div className="border-x border-white/15 px-2">
-                    <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
-                      90 Days
-                    </p>
-                    <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
-                      Oak Maceration
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
-                      14+ Hrs
-                    </p>
-                    <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
-                      Skin Longevity
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-6">
-                  <Link
-                    href={midPromo.link}
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2B1D16] hover:bg-[#EFE9E3] transition-colors"
-                  >
-                    {midPromo.ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
+              <div className="mt-6">
+                <Link
+                  href={settings.promoVideoLink || "/products?category=Oud"}
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2B1D16] hover:bg-[#EFE9E3] transition-colors"
+                >
+                  Explore Collection <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* 5. New Arrivals */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

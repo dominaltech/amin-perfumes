@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { normalizeCdnUrl } from "@/lib/server/domain";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export async function GET(req: NextRequest) {
     const sb = getSupabaseAdmin();
     const nowIso = new Date().toISOString();
     const clientIv = req.nextUrl.searchParams.get("iv") || "";
+    const clientCv = req.nextUrl.searchParams.get("cv") || "";
 
     const [{ data: prods }, { data: bans }, { data: settings }] =
       await Promise.all([
@@ -27,14 +29,14 @@ export async function GET(req: NextRequest) {
           .order("id", { ascending: true }),
         sb
           .from("Banner")
-          .select("id, image")
+          .select("id, image, sortOrder")
           .eq("isActive", true)
           .lte("startDate", nowIso)
           .gte("endDate", nowIso)
           .order("sortOrder", { ascending: true }),
         sb
           .from("ShopSettings")
-          .select("updatedAt")
+          .select("*")
           .eq("id", "default")
           .maybeSingle(),
       ]);
@@ -43,27 +45,48 @@ export async function GET(req: NextRequest) {
     const imageSigParts: string[] = [];
     const dataSigParts: string[] = [String(settings?.updatedAt ?? "")];
 
+    const promoVideoUrl = normalizeCdnUrl(
+      (settings as { promoVideoUrl?: string | null } | null)?.promoVideoUrl
+    );
+    if (promoVideoUrl) {
+      urlSet.add(promoVideoUrl);
+    }
+    imageSigParts.push(`pv:${promoVideoUrl}`);
+    dataSigParts.push(`pv:${promoVideoUrl}`);
+
+    const cats = Array.isArray((settings as { categoryConfig?: unknown[] } | null)?.categoryConfig)
+      ? ((settings as { categoryConfig?: Array<{ slug?: string; imageUrl?: string; sortOrder?: number; isVisible?: boolean; label?: string }> }).categoryConfig ?? [])
+      : [];
+    for (const c of cats) {
+      const cImg = normalizeCdnUrl(c.imageUrl);
+      if (cImg) urlSet.add(cImg);
+      imageSigParts.push(`c:${c.slug ?? ""}:${cImg}`);
+      dataSigParts.push(`c:${c.slug ?? ""}:${c.label ?? ""}:${c.sortOrder ?? 0}:${c.isVisible ?? true}:${cImg}`);
+    }
+
     for (const b of bans ?? []) {
-      const img = String(b.image ?? "");
+      const img = normalizeCdnUrl(String(b.image ?? ""));
       if (img) urlSet.add(img);
       imageSigParts.push(`b:${b.id}:${img}`);
-      dataSigParts.push(`b:${b.id}:${img}`);
+      dataSigParts.push(`b:${b.id}:${img}:${b.sortOrder ?? 0}`);
     }
     for (const p of prods ?? []) {
-      const imgs = Array.isArray(p.images) ? (p.images as string[]) : [];
+      const imgs = Array.isArray(p.images)
+        ? (p.images as string[]).map((img) => normalizeCdnUrl(img))
+        : [];
       for (const img of imgs) {
         if (img) urlSet.add(img);
       }
       const vars = Array.isArray(p.variants)
         ? (p.variants as Array<{
-            id: string;
-            pricePaise?: number;
-            mrpPaise?: number | null;
-            stock?: number;
-            updatedAt?: string;
-          }>)
-            .map((v) => `${v.id}:${v.pricePaise ?? 0}:${v.mrpPaise ?? ""}:${v.stock ?? 0}:${v.updatedAt ?? ""}`)
-            .join(";")
+          id: string;
+          pricePaise?: number;
+          mrpPaise?: number | null;
+          stock?: number;
+          updatedAt?: string;
+        }>)
+          .map((v) => `${v.id}:${v.pricePaise ?? 0}:${v.mrpPaise ?? ""}:${v.stock ?? 0}:${v.updatedAt ?? ""}`)
+          .join(";")
         : "";
       imageSigParts.push(`p:${p.id}:${imgs.join(",")}`);
       dataSigParts.push(`p:${p.id}:${p.updatedAt ?? ""}:${imgs.join(",")}:${vars}`);
@@ -75,8 +98,7 @@ export async function GET(req: NextRequest) {
       "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
     };
 
-    // Tiny-byte response (~38 bytes) when cached images match Supabase 1:1
-    if (clientIv && clientIv === iv) {
+    if (clientIv && clientIv === iv && (!clientCv || clientCv === cv)) {
       return NextResponse.json({ iv, cv, u: true }, { headers });
     }
 
@@ -84,7 +106,7 @@ export async function GET(req: NextRequest) {
       {
         iv,
         cv,
-        u: false,
+        u: Boolean(clientIv && clientIv === iv),
         urls: Array.from(urlSet),
       },
       { headers }

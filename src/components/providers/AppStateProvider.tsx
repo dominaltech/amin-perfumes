@@ -15,6 +15,10 @@ import {
   storeFetch,
 } from "@/lib/api";
 import {
+  readCatalogSnapshot,
+  writeCatalogSnapshot,
+} from "@/lib/media-cache";
+import {
   Address,
   BannerAd,
   Coupon,
@@ -39,14 +43,14 @@ export interface CartItem {
 }
 
 const DEFAULT_PUBLIC_SETTINGS: ShopSettings = {
-  shopName: "AMIN Perfumes",
+  shopName: "AMiN Perfumes",
   tagline: "Artisanal Indian Oud, Pure Attars & Fine Fragrances",
   address: "42 Heritage Colaba Causeway, Near Taj Mahal Palace, Mumbai 400001",
   phone: "+91 98201 55410",
   email: "concierge@aminperfumes.in",
   gstin: "27AABCA8942K1Z5",
   invoiceFooter:
-    "Thank you for choosing AMIN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",
+    "Thank you for choosing AMiN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",
   deliveryCharge: 99,
   freeDeliveryAbove: 0,
   lowStockDefault: 8,
@@ -129,7 +133,7 @@ interface AppStateContextValue {
   }>;
 
   refreshOrderTracking: (orderId: string, force?: boolean) => Promise<OnlineOrder | null>;
-  refreshStore: () => Promise<void>;
+  refreshStore: (force?: boolean) => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
@@ -209,37 +213,81 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const refreshStore = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [prods, bans, pubSettings] = await Promise.all([
-        storeFetch<Product[]>("/products", { cache: "no-store" }).catch(() => []),
-        storeFetch<BannerAd[]>("/marketing/banners", { cache: "no-store" }).catch(() => []),
-        storeFetch<Partial<ShopSettings>>("/settings/public", { cache: "no-store" }).catch(() => null),
-      ]);
-      setProducts(prods);
-      if (prods.length > 0) {
-        const variantMap = new Map(
-          prods.flatMap((p) => p.variants.map((v) => [v.id, { p, v }]))
-        );
-        setCart((prev) =>
-          prev.map((item) => {
-            const match = variantMap.get(item.variantId);
-            if (!match) return item;
-            return {
-              ...item,
-              productName: match.p.name,
-              image: match.p.images[0] ?? item.image,
-              price: match.v.price,
-              maxStock: match.v.stock,
-              mlSize: match.v.mlSize,
-            };
-          })
-        );
+  const refreshStore = useCallback(async (force = false) => {
+    const cached = !force
+      ? readCatalogSnapshot<Product, BannerAd, Partial<ShopSettings>>()
+      : null;
+
+    if (cached) {
+      setProducts(cached.products);
+      setBanners(cached.banners);
+      if (cached.settings) {
+        setSettings((prev) => ({ ...prev, ...cached.settings }));
       }
-      setBanners(bans);
-      if (pubSettings) {
-        setSettings((prev) => ({ ...prev, ...pubSettings }));
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    try {
+      let currentCv = "";
+      try {
+        const ver = await fetch("/api/catalog/version", { cache: "no-store" }).then(
+          (r) => (r.ok ? (r.json() as Promise<{ cv?: string }>) : null)
+        );
+        currentCv = ver?.cv ?? "";
+      } catch {
+        // Ignore version check error and fall through if no cache
+      }
+
+      const mustFetchFull =
+        force || !cached || !currentCv || cached.cv !== currentCv;
+
+      if (mustFetchFull) {
+        const [prods, bans, pubSettings] = await Promise.all([
+          storeFetch<Product[]>("/products", { cache: "no-store" }).catch(
+            () => cached?.products ?? []
+          ),
+          storeFetch<BannerAd[]>("/marketing/banners", {
+            cache: "no-store",
+          }).catch(() => cached?.banners ?? []),
+          storeFetch<Partial<ShopSettings>>("/settings/public", {
+            cache: "no-store",
+          }).catch(() => cached?.settings ?? null),
+        ]);
+        setProducts(prods);
+        if (prods.length > 0) {
+          const variantMap = new Map(
+            prods.flatMap((p) => p.variants.map((v) => [v.id, { p, v }]))
+          );
+          setCart((prev) =>
+            prev.map((item) => {
+              const match = variantMap.get(item.variantId);
+              if (!match) return item;
+              return {
+                ...item,
+                productName: match.p.name,
+                image: match.p.images[0] ?? item.image,
+                price: match.v.price,
+                maxStock: match.v.stock,
+                mlSize: match.v.mlSize,
+              };
+            })
+          );
+        }
+        setBanners(bans);
+        if (pubSettings) {
+          setSettings((prev) => ({ ...prev, ...pubSettings }));
+        }
+        if (currentCv) {
+          writeCatalogSnapshot({
+            cv: currentCv,
+            products: prods,
+            banners: bans,
+            settings: pubSettings,
+            savedAt: Date.now(),
+          });
+        }
       }
       await loadCustomerSession();
     } finally {
@@ -533,7 +581,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return exists ? prev : [res.order!, ...prev];
       });
       clearCart();
-      void refreshStore();
+      void refreshStore(true);
     } else {
       void loadCustomerSession();
     }
@@ -556,7 +604,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           return exists ? prev : [res.order!, ...prev];
         });
         clearCart();
-        void refreshStore();
+        void refreshStore(true);
       } else {
         void loadCustomerSession();
       }

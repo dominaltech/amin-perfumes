@@ -244,7 +244,7 @@ export function PerfumeSprayPreloader() {
         <AminBrandLogo
           variant="wordmark"
           className="mx-auto h-14 w-auto text-white"
-          label={settings.shopName || "AMIN Perfumes"}
+          label={settings.shopName || "AMiN Perfumes"}
         />
         <p className="mt-2 max-w-xs text-[11px] font-medium tracking-wide text-[#E6DDD5]/85">
           {settings.tagline || "The Scent of Trust — Artisanal Indian Oud & Pure Attars"}

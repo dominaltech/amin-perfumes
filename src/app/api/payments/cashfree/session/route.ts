@@ -4,6 +4,7 @@ import { getCashfreeCredentials } from "@/lib/server/cashfree";
 import {
   computeOrderQuote,
   paiseToRupees,
+  saveCustomerAddressIfNew,
   QuoteItemInput,
 } from "@/lib/server/domain";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
@@ -85,35 +86,17 @@ export async function POST(req: NextRequest) {
     const sb = getSupabaseAdmin();
     const finalCustomerId = customerId;
 
-    // Save delivery address cleanly to Address book if not already present
-    const { data: existingAddrs } = await sb
-      .from("Address")
-      .select("id, line1, pincode")
-      .eq("customerId", customerId);
-
-    const normalizedLine1 = body.address.line1.trim().toLowerCase();
-    const normalizedPin = body.address.pincode.trim();
-    const alreadySaved = (existingAddrs ?? []).some(
-      (a) =>
-        String(a.line1 || "").trim().toLowerCase() === normalizedLine1 &&
-        String(a.pincode || "").trim() === normalizedPin
-    );
-
-    if (!alreadySaved) {
-      await sb.from("Address").insert({
-        customerId,
-        label: body.address.label || "Home",
-        recipientName:
-          body.address.recipientName?.trim() || body.customerName.trim(),
-        phone: (body.address.phone || cleanPhone).replace(/\D/g, "").slice(-10),
-        line1: body.address.line1.trim(),
-        line2: body.address.line2?.trim() || null,
-        city: body.address.city.trim(),
-        state: body.address.state?.trim() || "Maharashtra",
-        pincode: normalizedPin,
-        isDefault: (existingAddrs ?? []).length === 0,
-      });
-    }
+    await saveCustomerAddressIfNew(customerId, {
+      label: body.address.label || "Home",
+      recipientName:
+        body.address.recipientName?.trim() || body.customerName.trim(),
+      phone: (body.address.phone || cleanPhone).replace(/\D/g, "").slice(-10),
+      line1: body.address.line1.trim(),
+      line2: body.address.line2?.trim() || undefined,
+      city: body.address.city.trim(),
+      state: body.address.state?.trim() || "Maharashtra",
+      pincode: body.address.pincode.trim(),
+    });
 
     const cashfreeOrderId = `AMNCF_${Date.now()}_${Math.random()
       .toString(36)
@@ -205,7 +188,7 @@ export async function POST(req: NextRequest) {
       body.address.line2?.trim(),
       body.address.city?.trim(),
       body.address.state?.trim(),
-      normalizedPin,
+      cleanPin,
     ].filter(Boolean);
     const fullAddress = addrParts.join(", ");
 
