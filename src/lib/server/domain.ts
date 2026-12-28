@@ -161,10 +161,9 @@ export async function getPublicSettings() {
       codAdvanceAmount: 0,
       categoryConfig: DEFAULT_CATEGORY_CONFIG,
       promoVideoUrl: null,
-      promoVideoTitle: "Crafted for Lasting Presence",
-      promoVideoSubtitle:
-        "Concentrated extraits, pure attars & signature scents aged to perfection.",
-      promoVideoLink: "/products?category=Attar",
+      promoVideoTitle: "",
+      promoVideoSubtitle: "",
+      promoVideoLink: "/products",
     };
   }
 
@@ -240,14 +239,20 @@ export async function getPublicSettings() {
     promoVideoUrl: data.promoVideoUrl
       ? normalizeCdnUrl(String(data.promoVideoUrl))
       : null,
-    promoVideoTitle: String(
-      data.promoVideoTitle ?? "Crafted for Lasting Presence"
-    ),
-    promoVideoSubtitle: String(
-      data.promoVideoSubtitle ??
-        "Concentrated extraits, pure attars & signature scents aged to perfection."
-    ),
-    promoVideoLink: String(data.promoVideoLink ?? "/products?category=Attar"),
+    promoVideoTitle: String(data.promoVideoTitle ?? ""),
+    promoVideoSubtitle: (() => {
+      const raw = String(data.promoVideoSubtitle ?? "").trim();
+      if (
+        raw ===
+          "Concentrated extraits, pure attars & signature scents aged to perfection." ||
+        raw ===
+          "Crafted in Solapur with heritage Kannauj distillations and aged Assam Oud."
+      ) {
+        return "";
+      }
+      return raw;
+    })(),
+    promoVideoLink: String(data.promoVideoLink ?? "/products"),
   };
 }
 

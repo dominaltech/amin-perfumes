@@ -6,8 +6,8 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Film,
-  Sparkles,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { ProductCard } from "@/components/store/ProductCard";
@@ -181,23 +181,37 @@ export default function HomePage() {
   const touchStartX = useRef<number | null>(null);
   const promoSectionRef = useRef<HTMLElement | null>(null);
   const promoVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoMutedNotice, setVideoMutedNotice] = useState(false);
 
   useEffect(() => {
     const section = promoSectionRef.current;
     const video = promoVideoRef.current;
     if (!section || !video || !cachedVideoSrc) return;
 
+    const tryPlayWithSound = async () => {
+      try {
+        video.currentTime = 0;
+      } catch {
+        // ignore seek error before metadata ready
+      }
+      try {
+        video.muted = false;
+        await video.play();
+        setVideoMutedNotice(false);
+      } catch {
+        // If browser requires gesture before audio autoplay, start muted & offer 1-tap unmute
+        video.muted = true;
+        setVideoMutedNotice(true);
+        await video.play().catch(() => {});
+      }
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
         if (entry.isIntersecting) {
-          try {
-            video.currentTime = 0;
-          } catch {
-            // ignore seek error before metadata ready
-          }
-          void video.play().catch(() => {});
+          void tryPlayWithSound();
         } else {
           video.pause();
           try {
@@ -493,89 +507,75 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Promo Video Showcase (Admin-Uploaded, Browser-Cached, Auto-Starts on Scroll & Restarts on Re-Entry) */}
-      <section ref={promoSectionRef} className="bg-[#2B1D16] py-14 sm:py-20 text-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-center gap-8 lg:grid-cols-12">
-            <div className="relative lg:col-span-7">
-              <div className="overflow-hidden border border-white/15 bg-[#1A120E] p-1.5 shadow-2xl">
-                {cachedVideoSrc ? (
-                  <video
-                    ref={promoVideoRef}
-                    key={cachedVideoSrc}
-                    src={cachedVideoSrc}
-                    muted
-                    loop
-                    playsInline
-                    controls
-                    preload="auto"
-                    className="mx-auto block h-auto max-h-[70vh] w-full bg-[#120C09] object-contain sm:max-h-[480px]"
-                  />
-                ) : (
-                  <div className="flex aspect-[16/9] w-full flex-col items-center justify-center bg-gradient-to-br from-[#2B1D16] via-[#1F140F] to-[#120C09] p-6 text-center">
-                    <Film className="mb-3 h-10 w-10 text-[#C4B3A6]" />
-                    <p className="font-serif text-xl text-white">
-                      {settings.promoVideoTitle || "The Art of Royal Blending"}
-                    </p>
-                    <p className="mt-1 max-w-md text-xs text-[#C4B3A6]">
-                      Experience pure Assam Oud, Kannauj attars, and luxury creations from AMiN Perfumes.
-                    </p>
-                  </div>
-                )}
-              </div>
+      {/* 4. Clean White-Background Promo Video Showcase (Auto-Starts with Sound When In View) */}
+      {cachedVideoSrc && (
+        <section
+          ref={promoSectionRef}
+          data-testid="promo-video-section"
+          className="bg-white py-12 sm:py-16"
+        >
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
+            <div className="relative mx-auto overflow-hidden bg-white">
+              <video
+                ref={promoVideoRef}
+                key={cachedVideoSrc}
+                src={cachedVideoSrc}
+                loop
+                playsInline
+                controls
+                preload="auto"
+                onVolumeChange={(e) => setVideoMutedNotice(e.currentTarget.muted)}
+                className="mx-auto block h-auto max-h-[72vh] w-full bg-white object-contain sm:max-h-[520px]"
+              />
+              {videoMutedNotice && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const v = promoVideoRef.current;
+                    if (!v) return;
+                    v.muted = false;
+                    void v.play().catch(() => {});
+                    setVideoMutedNotice(false);
+                  }}
+                  className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#E6DDD5] bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-[#654D3E] shadow-md backdrop-blur-xs hover:bg-white cursor-pointer"
+                >
+                  <VolumeX className="h-3.5 w-3.5" /> Tap for Sound
+                </button>
+              )}
+              {!videoMutedNotice && (
+                <button
+                  type="button"
+                  aria-label="Mute video"
+                  onClick={() => {
+                    const v = promoVideoRef.current;
+                    if (!v) return;
+                    v.muted = true;
+                    setVideoMutedNotice(true);
+                  }}
+                  className="hidden sm:inline-flex absolute right-3 top-3 items-center justify-center rounded-full border border-[#E6DDD5] bg-white/85 p-2 text-[#654D3E] shadow-sm backdrop-blur-xs hover:bg-white cursor-pointer"
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
 
-            <div className="lg:col-span-5 lg:pl-4">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#C4B3A6]">
-                <Sparkles className="h-3.5 w-3.5" /> SIGNATURE SHOWCASE
-              </span>
-              <h2 className="mt-2 font-serif text-3xl sm:text-4xl font-semibold leading-tight">
-                {settings.promoVideoTitle || "The Art of Royal Blending"}
-              </h2>
-              <p className="mt-3 text-xs sm:text-sm leading-relaxed text-[#E8DFD7]">
-                {settings.promoVideoSubtitle ||
-                  "Crafted in Solapur with heritage Kannauj distillations and aged Assam Oud."}
+            {Boolean((settings.promoVideoSubtitle ?? "").trim()) && (
+              <p className="mx-auto mt-4 max-w-2xl text-xs sm:text-sm leading-relaxed text-[#654D3E]">
+                {settings.promoVideoSubtitle?.trim()}
               </p>
+            )}
 
-              <div className="mt-6 grid grid-cols-3 gap-3 border-y border-white/15 py-4 text-center">
-                <div>
-                  <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
-                    100%
-                  </p>
-                  <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
-                    Pure Botanical Oils
-                  </p>
-                </div>
-                <div className="border-x border-white/15 px-2">
-                  <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
-                    7 Days
-                  </p>
-                  <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
-                    Easy Return Policy
-                  </p>
-                </div>
-                <div>
-                  <p className="font-serif text-xl sm:text-2xl font-semibold text-white">
-                    14+ Hrs
-                  </p>
-                  <p className="text-[10px] uppercase tracking-wider text-[#C4B3A6]">
-                    Skin Longevity
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-6">
-                <Link
-                  href={settings.promoVideoLink || "/products?category=Oud"}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2B1D16] hover:bg-[#EFE9E3] transition-colors"
-                >
-                  Explore Collection <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
+            <div className="mt-5 flex justify-center">
+              <Link
+                href={settings.promoVideoLink || "/products"}
+                className="btn-ajmal-dark inline-flex items-center gap-2 px-7 py-3 text-[11px]"
+              >
+                Explore Products <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* 5. New Arrivals */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

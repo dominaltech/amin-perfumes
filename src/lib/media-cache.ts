@@ -6,7 +6,7 @@ const IDB_STORE = "media";
 const IV_KEY = "amin_media_iv_v2";
 const CV_KEY = "amin_catalog_cv_v1";
 const URLS_KEY = "amin_media_urls_v1";
-const SNAPSHOT_KEY = "amin_catalog_snapshot_v2";
+const SNAPSHOT_KEY = "amin_catalog_snapshot_v3";
 
 const CORE_LOCAL_IMAGES = [
   "/images/hero-gifting-emerald.webp",
