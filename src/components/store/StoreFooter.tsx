@@ -8,6 +8,13 @@ import { useAppState } from "@/components/providers/AppStateProvider";
 export function StoreFooter() {
   const { settings, showToast } = useAppState();
   const [email, setEmail] = useState("");
+  const boutiqueEmail =
+    !settings.email ||
+    ["concierge@aminperfumes.in", "support@aminperfumes.in"].includes(
+      settings.email.trim().toLowerCase()
+    )
+      ? "aminperfumesin@gmail.com"
+      : settings.email;
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,10 +130,10 @@ export function StoreFooter() {
             </p>
             <p className="mt-0.5 text-xs text-neutral-400">
               <a
-                href={`mailto:${settings.email || "aminperfumesin@gmail.com"}`}
+                href={`mailto:${boutiqueEmail}`}
                 className="hover:text-white"
               >
-                {settings.email || "aminperfumesin@gmail.com"}
+                {boutiqueEmail}
               </a>
             </p>
             <p className="mt-0.5 text-xs text-neutral-400">
