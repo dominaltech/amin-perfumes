@@ -39,54 +39,58 @@ export function PerfumeSprayPreloader() {
     plumeAlphaRef.current = 0.72;
 
     const particles = particlesRef.current;
-    const count = heavy ? 175 : 95;
+    // 5x denser, ultra-tiny atomizer mist sprinkle droplets
+    const count = heavy ? 875 : 475;
     // Nozzle tip origin in canvas coords (320 x 210 logical)
     const originX = 112;
     const originY = 58;
 
     const tints = [
-      "rgba(255, 249, 232,", // pearlescent white-gold
-      "rgba(232, 198, 122,", // champagne gold
-      "rgba(212, 175, 92,", // warm amber mist
-      "rgba(255, 255, 255,", // crystalline mist highlight
+      "rgba(255, 250, 236,", // luminous pearl white-gold
+      "rgba(232, 198, 122,", // fine champagne mist
+      "rgba(212, 175, 92,", // warm amber essence
+      "rgba(255, 255, 255,", // pure crystal sprinkle
     ];
 
-    // Large soft vapor clouds that rapidly disperse
-    for (let i = 0; i < 24; i += 1) {
+    // Delicate soft vapor mist plumes behind micro-droplets
+    for (let i = 0; i < 36; i += 1) {
       const spreadAngle = (-14 + (Math.random() - 0.5) * 34) * (Math.PI / 180);
-      const speed = 2.6 + Math.random() * 4.4;
+      const speed = 2.4 + Math.random() * 4.2;
       particles.push({
         x: originX + Math.random() * 4,
         y: originY + (Math.random() - 0.5) * 3,
         vx: Math.cos(spreadAngle) * speed,
-        vy: Math.sin(spreadAngle) * speed - Math.random() * 0.6,
-        size: 8 + Math.random() * 14,
-        alpha: 0.22 + Math.random() * 0.16,
-        decay: 0.012 + Math.random() * 0.01,
-        drag: 0.945,
+        vy: Math.sin(spreadAngle) * speed - Math.random() * 0.55,
+        size: 6 + Math.random() * 10,
+        alpha: 0.14 + Math.random() * 0.12,
+        decay: 0.0085 + Math.random() * 0.007,
+        drag: 0.948,
         isVapor: true,
         tint: i % 2 === 0 ? tints[0] : tints[1],
       });
     }
 
-    // Crisp fine atomized micro-droplets with air drag & float
+    // Ultra-tiny fine sprinkle micro-droplets (5x density)
     for (let i = 0; i < count; i += 1) {
-      const spreadAngle = (-12 + (Math.random() - 0.5) * 42) * (Math.PI / 180);
-      const speed = 3.2 + Math.random() * 8.2;
+      const spreadAngle = (-12 + (Math.random() - 0.5) * 46) * (Math.PI / 180);
+      const speed = 2.4 + Math.random() * 8.8;
       particles.push({
         x: originX + Math.random() * 5,
         y: originY + (Math.random() - 0.5) * 2.5,
         vx: Math.cos(spreadAngle) * speed,
         vy: Math.sin(spreadAngle) * speed,
-        size: 0.7 + Math.random() * 2.1,
-        alpha: 0.55 + Math.random() * 0.45,
-        decay: 0.011 + Math.random() * 0.016,
-        drag: 0.92 + Math.random() * 0.035,
+        size: 0.3 + Math.random() * 0.85,
+        alpha: 0.5 + Math.random() * 0.45,
+        decay: 0.0075 + Math.random() * 0.011,
+        drag: 0.925 + Math.random() * 0.032,
         isVapor: false,
         tint: tints[i % tints.length],
       });
     }
   };
+
+  // Track whether background caching finished yet so repeat spray fires only if still loading
+  const assetsReadyRef = useRef(false);
 
   // High-FPS retina canvas renderer for realistic atomized perfume spray
   useEffect(() => {
@@ -103,12 +107,15 @@ export function PerfumeSprayPreloader() {
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
 
-    // Fire initial crisp spray immediately after bottle settles (~90ms)
-    const firstBurstTimer = window.setTimeout(() => triggerSprayBurst(true), 90);
-    // Secondary light mist spritz if page is still hydrating cold video/images
-    const secondBurstTimer = window.setTimeout(() => {
-      if (!fading) triggerSprayBurst(false);
-    }, 1550);
+    // Spray directly the moment the website opens
+    triggerSprayBurst(true);
+
+    // If assets aren't finished loading by ~1.45s, fire a second spray (and again if still loading)
+    const repeatInterval = window.setInterval(() => {
+      if (!assetsReadyRef.current && !fading) {
+        triggerSprayBurst(true);
+      }
+    }, 1450);
 
     let rafId = 0;
     const renderFrame = () => {
@@ -141,7 +148,7 @@ export function PerfumeSprayPreloader() {
         // Gentle buoyant upward curl as mist suspends
         p.vy -= (p.isVapor ? 0.025 : 0.012) * scale;
         if (p.isVapor) {
-          p.size += 0.38 * scale;
+          p.size += 0.35 * scale;
         }
         p.alpha -= p.decay * scale;
 
@@ -172,14 +179,13 @@ export function PerfumeSprayPreloader() {
 
     rafId = window.requestAnimationFrame(renderFrame);
     return () => {
-      window.clearTimeout(firstBurstTimer);
-      window.clearTimeout(secondBurstTimer);
+      window.clearInterval(repeatInterval);
       window.cancelAnimationFrame(rafId);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  // Background preloading coordinator with adaptive speed
+  // Background preloading coordinator with minimum 1.5s first spray window
   useEffect(() => {
     if (
       typeof navigator !== "undefined" &&
@@ -193,29 +199,28 @@ export function PerfumeSprayPreloader() {
 
     let active = true;
     const startTime = Date.now();
+    const FIRST_SPRAY_MIN_MS = 1500;
 
-    const finishSplash = (minWaitMs: number, accelerate: boolean) => {
+    const finishSplash = (minWaitMs: number, fastExit: boolean) => {
       if (!active) return;
-      if (accelerate) {
-        setFastMode(true);
-        speedScaleRef.current = 1.65;
-      }
+      assetsReadyRef.current = true;
       const elapsed = Date.now() - startTime;
       const delay = Math.max(0, minWaitMs - elapsed);
       window.setTimeout(() => {
         if (!active) return;
+        if (fastExit) setFastMode(true);
         setProgress(100);
         setFading(true);
         window.setTimeout(() => {
           if (active) setVisible(false);
-        }, accelerate ? 320 : 450);
+        }, fastExit ? 300 : 420);
       }, delay);
     };
 
     // Absolute safety ceiling so slow networks never stall entrance
     const safetyTimer = window.setTimeout(() => {
-      finishSplash(0, true);
-    }, 4200);
+      finishSplash(FIRST_SPRAY_MIN_MS, true);
+    }, 4800);
 
     void syncStoreMediaCache({
       onProgress: (pct) => {
@@ -226,17 +231,17 @@ export function PerfumeSprayPreloader() {
       },
     }).then(({ isFirstVisit, updated, durationMs }) => {
       if (!active) return;
-      const loadedFast = durationMs < 650 || (!isFirstVisit && !updated);
-      if (loadedFast) {
-        setStatusLabel("Ready Instantly");
-        // Assets are already warm/loaded fast -> run spray animation faster!
-        finishSplash(580, true);
-      } else {
-        setStatusLabel(
-          updated ? "Collection Refreshed" : "Prepared Ultra-HD Collection"
-        );
-        finishSplash(1050, false);
-      }
+      const loadedFast = durationMs < 900 || (!isFirstVisit && !updated);
+      setStatusLabel(
+        loadedFast
+          ? "Ready Instantly"
+          : updated
+          ? "Collection Refreshed"
+          : "Prepared Ultra-HD Collection"
+      );
+      // Show at least one complete ~1.5s spray; exit promptly right after if loaded fast,
+      // otherwise finish cleanly after the active second spray settles
+      finishSplash(loadedFast ? FIRST_SPRAY_MIN_MS : 2100, loadedFast);
     });
 
     const onVisibility = () => {

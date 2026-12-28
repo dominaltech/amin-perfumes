@@ -179,6 +179,40 @@ export default function HomePage() {
   const [slideIdx, setSlideIdx] = useState(0);
   const [bestsellerTab, setBestsellerTab] = useState<string>("ALL");
   const touchStartX = useRef<number | null>(null);
+  const promoSectionRef = useRef<HTMLElement | null>(null);
+  const promoVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const section = promoSectionRef.current;
+    const video = promoVideoRef.current;
+    if (!section || !video || !cachedVideoSrc) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (entry.isIntersecting) {
+          try {
+            video.currentTime = 0;
+          } catch {
+            // ignore seek error before metadata ready
+          }
+          void video.play().catch(() => {});
+        } else {
+          video.pause();
+          try {
+            video.currentTime = 0;
+          } catch {
+            // ignore seek error
+          }
+        }
+      },
+      { threshold: 0.35 }
+    );
+
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [cachedVideoSrc]);
 
   useEffect(() => {
     if (heroSlides.length <= 1) return;
@@ -459,17 +493,17 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Promo Video Showcase (Admin-Uploaded, Browser-Cached) */}
-      <section className="bg-[#2B1D16] py-14 sm:py-20 text-white">
+      {/* 4. Promo Video Showcase (Admin-Uploaded, Browser-Cached, Auto-Starts on Scroll & Restarts on Re-Entry) */}
+      <section ref={promoSectionRef} className="bg-[#2B1D16] py-14 sm:py-20 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div className="relative lg:col-span-7">
               <div className="overflow-hidden border border-white/15 bg-[#1A120E] p-1.5 shadow-2xl">
                 {cachedVideoSrc ? (
                   <video
+                    ref={promoVideoRef}
                     key={cachedVideoSrc}
                     src={cachedVideoSrc}
-                    autoPlay
                     muted
                     loop
                     playsInline
