@@ -97,6 +97,14 @@ export function StoreFooter() {
                   Addresses
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/refund-return-policy"
+                  className="hover:text-white"
+                >
+                  Refund &amp; Return Policy
+                </Link>
+              </li>
             </ul>
           </div>
 

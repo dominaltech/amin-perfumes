@@ -10,9 +10,12 @@ import {
   Loader2,
   Lock,
   MapPin,
+  Minus,
+  Plus,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Trash2,
   Truck,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
@@ -73,6 +76,8 @@ export default function CheckoutPage() {
     createCashfreeSession,
     verifyCashfreeOrder,
     reportCashfreeIncomplete,
+    updateCartQty,
+    removeFromCart,
     clearCart,
     showToast,
   } = useAppState();
@@ -160,6 +165,10 @@ export default function CheckoutPage() {
   };
   const initializedAddressRef = useRef(false);
   const initializedIdentityRef = useRef(false);
+  const [codConfirmPending, setCodConfirmPending] = useState<{
+    address: Address;
+    total: number;
+  } | null>(null);
   const [codSuccessOrder, setCodSuccessOrder] = useState<{
     orderId: string;
     orderNo: string;
@@ -209,6 +218,34 @@ export default function CheckoutPage() {
         setName(savedName);
       }
       if (activeCustomer.phone) setPhone(activeCustomer.phone);
+      try {
+        const raw = window.localStorage.getItem(
+          `amin_last_checkout_${activeCustomer.phone}`
+        );
+        if (raw) {
+          const prev = JSON.parse(raw) as {
+            name?: string;
+            pincode?: string;
+            city?: string;
+            stateName?: string;
+            line1?: string;
+            line2?: string;
+          };
+          if (prev.name && prev.name.toLowerCase() !== "customer") {
+            setName(prev.name);
+          }
+          if (prev.pincode && /^\d{6}$/.test(prev.pincode)) {
+            setPincode(prev.pincode);
+            setCommittedNewPin(prev.pincode);
+          }
+          if (prev.city) setCity(prev.city);
+          if (prev.stateName) setStateName(prev.stateName);
+          if (prev.line1) setLine1(prev.line1);
+          if (prev.line2) setLine2(prev.line2);
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
     if (
       !initializedAddressRef.current &&
@@ -471,30 +508,26 @@ export default function CheckoutPage() {
         Number(settings.codAdvanceAmount ?? 0) === 0;
 
       if (isFullCod) {
-        const res = await storeFetch<{
-          orderId: string;
-          orderNo: string;
-          total: number;
-          paymentMode: string;
-        }>(
-          "/orders/cod",
-          {
-            method: "POST",
-            body: JSON.stringify({
-              items: cart.map((c) => ({ variantId: c.variantId, qty: c.qty })),
-              couponCode: appliedCoupon?.code,
-              address: chosenAddress,
-            }),
-          },
-          true
-        );
-        clearCart();
-        setCodSuccessOrder({
-          orderId: res.orderId,
-          orderNo: res.orderNo,
-          total: res.total,
+        try {
+          window.localStorage.setItem(
+            `amin_last_checkout_${activeCustomer.phone}`,
+            JSON.stringify({
+              name: name.trim(),
+              pincode: chosenAddress.pincode,
+              city: chosenAddress.city,
+              stateName: chosenAddress.state,
+              line1: chosenAddress.line1,
+              line2: chosenAddress.line2 ?? "",
+            })
+          );
+        } catch {
+          // ignore storage errors
+        }
+        setSubmitting(false);
+        setCodConfirmPending({
+          address: chosenAddress,
+          total: total + Number(settings.codExtraCharge ?? 0),
         });
-        showToast(`COD Order ${res.orderNo} confirmed!`);
         return;
       }
 
@@ -1007,9 +1040,42 @@ export default function CheckoutPage() {
                     <p className="truncate font-semibold text-[#141414]">
                       {item.productName}
                     </p>
-                    <p className="text-neutral-500">
-                      {item.mlSize} × {item.qty}
-                    </p>
+                    <p className="text-neutral-500">{item.mlSize}</p>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <div className="inline-flex items-center border border-[#E8E2D7] bg-[#FAF8F4]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCartQty(item.variantId, item.qty - 1)
+                          }
+                          aria-label="Decrease quantity"
+                          className="px-2 py-1 hover:bg-[#EFE9E3]"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="px-2.5 text-[11px] font-semibold">
+                          {item.qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateCartQty(item.variantId, item.qty + 1)
+                          }
+                          aria-label="Increase quantity"
+                          className="px-2 py-1 hover:bg-[#EFE9E3]"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(item.variantId)}
+                        aria-label={`Remove ${item.productName}`}
+                        className="p-1 text-neutral-400 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <span className="font-semibold">
                     {formatINR(item.price * item.qty)}
@@ -1214,6 +1280,86 @@ export default function CheckoutPage() {
           </aside>
         </form>
       </div>
+
+      {codConfirmPending && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-xl border border-[#E8E2D7] bg-white p-6 text-center shadow-2xl">
+            <h2 className="font-serif text-2xl font-semibold text-[#141414]">
+              Confirm and Place Order?
+            </h2>
+            <p className="mt-2 text-xs text-neutral-600">
+              Place Cash on Delivery order for{" "}
+              <strong className="text-[#141414]">
+                {formatINR(codConfirmPending.total)}
+              </strong>{" "}
+              to{" "}
+              <span className="font-medium">
+                {codConfirmPending.address.city},{" "}
+                {codConfirmPending.address.pincode}
+              </span>
+              ?
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={async () => {
+                  const chosen = codConfirmPending.address;
+                  setCodConfirmPending(null);
+                  setSubmitting(true);
+                  try {
+                    const res = await storeFetch<{
+                      orderId: string;
+                      orderNo: string;
+                      total: number;
+                      paymentMode: string;
+                    }>(
+                      "/orders/cod",
+                      {
+                        method: "POST",
+                        body: JSON.stringify({
+                          items: cart.map((c) => ({
+                            variantId: c.variantId,
+                            qty: c.qty,
+                          })),
+                          couponCode: appliedCoupon?.code,
+                          address: chosen,
+                        }),
+                      },
+                      true
+                    );
+                    clearCart();
+                    setCodSuccessOrder({
+                      orderId: res.orderId,
+                      orderNo: res.orderNo,
+                      total: res.total,
+                    });
+                    showToast(`COD Order ${res.orderNo} confirmed!`);
+                  } catch (err) {
+                    setPaymentError(
+                      err instanceof Error
+                        ? err.message
+                        : "Could not place COD order."
+                    );
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+                className="btn-ajmal-dark w-full py-3 disabled:opacity-50"
+              >
+                {submitting ? "Placing Order..." : "Confirm and Place Order"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCodConfirmPending(null)}
+                className="w-full border border-[#E8E2D7] py-2.5 text-xs font-semibold uppercase tracking-wider text-neutral-600 hover:border-[#B88933]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

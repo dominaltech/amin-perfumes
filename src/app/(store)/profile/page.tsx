@@ -1,7 +1,7 @@
 "use client";
 
-import React, { Suspense } from "react";
-import { Sparkles } from "lucide-react";
+import React, { Suspense, useState } from "react";
+import { Check, Pencil, Sparkles, X } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
 import { CustomerAuthCard } from "@/components/store/CustomerAuthCard";
@@ -9,6 +9,9 @@ import { formatINR, formatShortDate } from "@/lib/format";
 
 export default function ProfilePage() {
   const { activeCustomer, showToast } = useAppState();
+  const [editing, setEditing] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [savedDisplayName, setSavedDisplayName] = useState<string | null>(null);
 
   return (
     <div className="bg-white min-h-[70vh]">
@@ -28,15 +31,94 @@ export default function ProfilePage() {
         ) : (
           <div className="grid gap-8 md:grid-cols-2">
             <div className="border border-[#E8E2D7] p-6 space-y-4">
-              <h2 className="font-serif text-2xl font-semibold">
-                Connoisseur Profile
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="font-serif text-2xl font-semibold">
+                  Connoisseur Profile
+                </h2>
+                {!editing ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftName(
+                        activeCustomer.name.toLowerCase() === "customer"
+                          ? ""
+                          : activeCustomer.name
+                      );
+                      setEditing(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-[#E8E2D7] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#141414] hover:border-[#B88933]"
+                  >
+                    <Pencil className="h-3 w-3 text-[#B88933]" /> Edit
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditing(false)}
+                    className="inline-flex items-center gap-1 text-[11px] text-neutral-500 hover:text-[#141414]"
+                  >
+                    <X className="h-3.5 w-3.5" /> Cancel
+                  </button>
+                )}
+              </div>
               <div className="space-y-3 text-sm">
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-neutral-500">
                     Full Name
                   </p>
-                  <p className="font-semibold">{activeCustomer.name}</p>
+                  {editing ? (
+                    <div className="mt-1 flex gap-2">
+                      <input
+                        type="text"
+                        value={draftName}
+                        onChange={(e) => setDraftName(e.target.value)}
+                        placeholder="Enter your name..."
+                        className="w-full border border-[#E8E2D7] px-3 py-2 text-sm outline-none focus:border-[#B88933]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const trimmed = draftName.trim();
+                          if (!trimmed) return;
+                          try {
+                            const key = `amin_last_checkout_${activeCustomer.phone}`;
+                            const prev = JSON.parse(
+                              window.localStorage.getItem(key) || "{}"
+                            );
+                            window.localStorage.setItem(
+                              key,
+                              JSON.stringify({ ...prev, name: trimmed })
+                            );
+                          } catch {
+                            // ignore
+                          }
+                          setSavedDisplayName(trimmed);
+                          setEditing(false);
+                          showToast("Profile updated!");
+                        }}
+                        className="inline-flex items-center gap-1 bg-[#141414] px-3 py-2 text-xs font-semibold uppercase text-[#D6B166]"
+                      >
+                        <Check className="h-3.5 w-3.5" /> Save
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="font-semibold">
+                      {savedDisplayName ??
+                        (() => {
+                          try {
+                            const raw =
+                              typeof window !== "undefined"
+                                ? window.localStorage.getItem(
+                                    `amin_last_checkout_${activeCustomer.phone}`
+                                  )
+                                : null;
+                            const parsed = raw ? JSON.parse(raw) : null;
+                            return parsed?.name || activeCustomer.name;
+                          } catch {
+                            return activeCustomer.name;
+                          }
+                        })()}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-neutral-500">

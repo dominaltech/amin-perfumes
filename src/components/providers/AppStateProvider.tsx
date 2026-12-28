@@ -426,6 +426,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     clearStoreTokens();
     setActiveCustomer(null);
     setOrders([]);
+    setCart([]);
+    setAppliedCoupon(null);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(CART_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
     showToast("Signed out.");
   };
 

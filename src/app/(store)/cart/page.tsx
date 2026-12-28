@@ -241,7 +241,7 @@ export default function CartPage() {
                 }}
                 className="btn-ajmal-dark mt-6 w-full py-4"
               >
-                Buy Now &amp; Checkout <ArrowRight className="h-4 w-4" />
+                Confirm Order <ArrowRight className="h-4 w-4" />
               </button>
 
               <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-neutral-500">

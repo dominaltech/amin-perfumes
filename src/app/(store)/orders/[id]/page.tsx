@@ -8,8 +8,11 @@ import {
   CheckCircle2,
   Circle,
   ExternalLink,
+  Mail,
   MapPin,
+  MessageCircle,
   Package,
+  Phone,
   RefreshCw,
   ShieldCheck,
   Truck,
@@ -440,6 +443,62 @@ export default function OrderDetailPage({
                 </span>
               </div>
             </div>
+
+            {!order.isIncompleteAttempt &&
+              order.orderStatus !== "CANCELLED" && (
+                <div className="border border-[#E8E2D7] bg-[#FAF8F4] p-5 text-xs space-y-3">
+                  <div>
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#141414]">
+                      Returns &amp; Support
+                    </h3>
+                    <p className="mt-1 text-[11px] text-neutral-600">
+                      Need help or want to request a return? Contact us within 7
+                      business days of delivery:
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <a
+                      href="tel:+917020754990"
+                      className="flex w-full items-center gap-2 rounded border border-[#E8E2D7] bg-white px-3 py-2 font-semibold text-[#141414] hover:border-[#B88933]"
+                    >
+                      <Phone className="h-3.5 w-3.5 text-[#B88933]" />
+                      +91 70207 54990
+                    </a>
+                    <a
+                      href={`mailto:concierge@aminperfumes.in?subject=${encodeURIComponent(
+                        `Return Request — Order ${order.orderNo}`
+                      )}&body=${encodeURIComponent(
+                        `Hello AMiN Perfumes,\n\nI would like to request a return for my order ${order.orderNo} (${formatINR(
+                          order.total
+                        )}).\n\nReason:\n`
+                      )}`}
+                      className="flex w-full items-center gap-2 rounded border border-[#E8E2D7] bg-white px-3 py-2 font-semibold text-[#141414] hover:border-[#B88933]"
+                    >
+                      <Mail className="h-3.5 w-3.5 text-[#B88933]" />
+                      Email Return Request
+                    </a>
+                    <a
+                      href={`https://wa.me/917020754990?text=${encodeURIComponent(
+                        `Hello AMiN Perfumes, I would like to request a return for Order ${order.orderNo} (${formatINR(
+                          order.total
+                        )}).`
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex w-full items-center justify-center gap-2 rounded bg-emerald-600 px-3 py-2 font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      WhatsApp Return Request
+                    </a>
+                  </div>
+                  <Link
+                    href="/refund-return-policy"
+                    className="block text-center text-[11px] font-medium text-[#8A6421] underline underline-offset-2"
+                  >
+                    Read Refund &amp; Return Policy
+                  </Link>
+                </div>
+              )}
           </aside>
         </div>
       </div>
