@@ -430,7 +430,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setAppliedCoupon(null);
     if (typeof window !== "undefined") {
       try {
-        window.localStorage.removeItem(CART_KEY);
+        window.localStorage.removeItem(CART_STORAGE_KEY);
       } catch {
         // ignore storage errors
       }
