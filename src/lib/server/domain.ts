@@ -139,7 +139,7 @@ export async function getPublicSettings() {
       tagline: "Artisanal Indian Oud, Pure Attars & Fine Fragrances",
       address: "42 Heritage Colaba Causeway, Near Taj Mahal Palace, Mumbai 400001",
       phone: "+91 98201 55410",
-      email: "aminperfumesin@gmail.com",
+      email: "support@aminperfumes.in",
       gstin: "27AABCA8942K1Z5",
       invoiceFooter:
         "Thank you for choosing AMIN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",
@@ -190,8 +190,10 @@ export async function getPublicSettings() {
     phone: data.phone,
     email:
       !data.email ||
-      String(data.email).trim().toLowerCase() === "concierge@aminperfumes.in"
-        ? "aminperfumesin@gmail.com"
+      ["concierge@aminperfumes.in", "aminperfumesin@gmail.com"].includes(
+        String(data.email).trim().toLowerCase()
+      )
+        ? "support@aminperfumes.in"
         : data.email,
     gstin: data.gstin,
     invoiceFooter: data.invoiceFooter,

@@ -287,12 +287,12 @@ export function StoreHeader() {
                   className={`h-7 w-auto shrink-0 transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
                     }`}
                 />
-                <span
-                  className={`font-serif text-xl font-semibold tracking-[0.24em] leading-none transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
+                <AminBrandLogo
+                  variant="name"
+                  className={`h-[22px] w-auto shrink-0 transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
                     }`}
-                >
-                  AMiN
-                </span>
+                  label="AMiN"
+                />
               </Link>
             </div>
 
@@ -303,12 +303,12 @@ export function StoreHeader() {
                 className={`h-6 w-auto shrink-0 transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
                   }`}
               />
-              <span
-                className={`font-serif text-lg font-semibold tracking-[0.22em] leading-none transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
+              <AminBrandLogo
+                variant="name"
+                className={`h-[19px] w-auto shrink-0 transition-colors ${transparentMode ? "text-white" : "text-[#654D3E]"
                   }`}
-              >
-                AMiN
-              </span>
+                label="AMiN"
+              />
             </Link>
 
             {/* Desktop Navigation */}
@@ -471,9 +471,11 @@ export function StoreHeader() {
                   variant="mark"
                   className="h-7 w-auto shrink-0 text-[#654D3E]"
                 />
-                <span className="font-serif text-xl font-semibold tracking-[0.22em] text-[#654D3E]">
-                  AMiN
-                </span>
+                <AminBrandLogo
+                  variant="name"
+                  className="h-[21px] w-auto shrink-0 text-[#654D3E]"
+                  label="AMiN"
+                />
               </div>
               <button
                 type="button"

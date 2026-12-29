@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function RefundReturnPolicyPage() {
   const supportPhone = "+917020754990";
-  const supportEmail = "aminperfumesin@gmail.com";
+  const supportEmail = "support@aminperfumes.in";
   const waMessage = encodeURIComponent(
     "Hello AMiN Perfumes, I have a question regarding a return / refund."
   );
@@ -32,7 +32,7 @@ export default function RefundReturnPolicyPage() {
           </p>
         </div>
         <h1 className="mt-1 font-serif text-3xl font-semibold text-[#141414] sm:text-4xl">
-          Refund &amp; Return Policy
+          Return Policy
         </h1>
         <p className="mt-2 text-xs text-neutral-500">
           Last updated: December 2026
@@ -41,13 +41,11 @@ export default function RefundReturnPolicyPage() {
         <div className="mt-6 space-y-5 text-sm leading-relaxed text-neutral-700">
           <section>
             <h2 className="font-serif text-xl font-semibold text-[#141414]">
-              1. Within 7 Days Return Window
+              1. Return Policy Eligibility
             </h2>
             <p className="mt-1.5">
-              We offer a hassle-free{" "}
-              <strong>Within 7 Days Return</strong> policy from the date of
-              order delivery if the product is damaged, leaking, defective, or
-              different from what you ordered.
+              You can request a return or replacement if the delivered product
+              is damaged, leaking, defective, or different from what you ordered.
             </p>
           </section>
 

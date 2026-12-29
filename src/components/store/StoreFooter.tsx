@@ -10,10 +10,10 @@ export function StoreFooter() {
   const [email, setEmail] = useState("");
   const boutiqueEmail =
     !settings.email ||
-    ["concierge@aminperfumes.in", "support@aminperfumes.in"].includes(
+    ["concierge@aminperfumes.in", "aminperfumesin@gmail.com"].includes(
       settings.email.trim().toLowerCase()
     )
-      ? "aminperfumesin@gmail.com"
+      ? "support@aminperfumes.in"
       : settings.email;
 
   const handleSubscribe = (e: React.FormEvent) => {
@@ -109,7 +109,7 @@ export function StoreFooter() {
                   href="/refund-return-policy"
                   className="hover:text-white"
                 >
-                  Within 7 Days Return Policy
+                  Return Policy
                 </Link>
               </li>
             </ul>
@@ -130,7 +130,7 @@ export function StoreFooter() {
             </p>
             <p className="mt-0.5 text-xs text-neutral-400">
               <a
-                href={`mailto:${boutiqueEmail}`}
+                href={`mailto:${boutiqueEmail || "support@aminperfumes.in"}`}
                 className="hover:text-white"
               >
                 {boutiqueEmail}
@@ -151,7 +151,7 @@ export function StoreFooter() {
 
         <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-5 text-[11px] text-neutral-500 sm:flex-row">
           <p>
-            © {new Date().getFullYear()} {settings.shopName} • GSTIN {settings.gstin}
+            © {new Date().getFullYear()} {settings.shopName}
           </p>
           <p>Verified Secure Payment • UPI, Cards &amp; Netbanking</p>
         </div>

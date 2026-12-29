@@ -235,7 +235,9 @@ export default function ProductDetailPage({
           <div>
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#654D3E]">
-                {product.brand} • {product.concentration}
+                {!/\bamin\b/i.test(product.brand || "") && product.brand
+                  ? `${product.brand} • ${product.concentration}`
+                  : product.concentration}
               </span>
               <span className="inline-flex items-center gap-1 text-xs font-semibold">
                 <Star className="h-4 w-4 fill-[#8C705F] text-[#8C705F]" />
@@ -248,7 +250,12 @@ export default function ProductDetailPage({
             </h1>
 
             <p className="mt-4 text-sm sm:text-base leading-relaxed text-neutral-600">
-              {product.description}
+              {String(product.description ?? "")
+                .replace(/\bartisanal\s+amin\s+perfumes\s+fine\s+fragrance/gi, "Fine fragrance")
+                .replace(/\bamin\s+perfumes\b/gi, "")
+                .replace(/\bamin\s+signature\b/gi, "")
+                .replace(/\s{2,}/g, " ")
+                .trim()}
             </p>
 
             {/* Live Price & Stock Status */}
@@ -478,7 +485,11 @@ export default function ProductDetailPage({
               </p>
               <p>{product.story}</p>
               <p className="flex items-center gap-1.5 pt-2 text-[#654D3E] font-medium">
-                <ShieldCheck className="h-4 w-4" /> Within 7 Days Return • Sealed &amp; dispatched directly from AMiN Perfumes
+                <ShieldCheck className="h-4 w-4" />
+                <Link href="/refund-return-policy" className="hover:underline">
+                  Return Policy
+                </Link>{" "}
+                • Sealed &amp; dispatched directly
               </p>
             </div>
           </div>

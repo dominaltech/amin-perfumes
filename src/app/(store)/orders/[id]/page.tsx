@@ -465,7 +465,7 @@ export default function OrderDetailPage({
                       +91 70207 54990
                     </a>
                     <a
-                      href={`mailto:aminperfumesin@gmail.com?subject=${encodeURIComponent(
+                      href={`mailto:support@aminperfumes.in?subject=${encodeURIComponent(
                         `Return Request — Order ${order.orderNo}`
                       )}&body=${encodeURIComponent(
                         `Hello AMiN Perfumes,\n\nI would like to request a return for my order ${order.orderNo} (${formatINR(
