@@ -1,17 +1,44 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ChevronRight, Package, RefreshCw } from "lucide-react";
+import { storeFetch } from "@/lib/api";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
+import { OrderItemReviewBox } from "@/components/store/OrderItemReviewBox";
 import { formatDateIST, formatINR } from "@/lib/format";
+import { ProductReview } from "@/lib/types";
 
 export default function CustomerOrdersPage() {
   const { orders, activeCustomer } = useAppState();
   const [filter, setFilter] = useState<
     "ALL" | "ACTIVE" | "INCOMPLETE" | "DELIVERED" | "CANCELLED"
   >("ALL");
+  const [myReviews, setMyReviews] = useState<Record<string, ProductReview>>({});
+
+  useEffect(() => {
+    if (!activeCustomer) {
+      setMyReviews({});
+      return;
+    }
+    let cancelled = false;
+    storeFetch<{ reviews?: ProductReview[] }>("/reviews?my=1", {
+      cache: "no-store",
+    })
+      .then((res) => {
+        if (cancelled) return;
+        const map: Record<string, ProductReview> = {};
+        for (const r of res.reviews ?? []) {
+          if (r.productId) map[r.productId] = r;
+        }
+        setMyReviews(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCustomer]);
 
   const customerOrders = activeCustomer
     ? orders.filter(
@@ -196,6 +223,26 @@ export default function CustomerOrdersPage() {
                         <RefreshCw className="h-3.5 w-3.5" /> Retry Payment
                       </Link>
                     </div>
+                  )}
+
+                  {!isIncomplete && ord.orderStatus !== "CANCELLED" && (
+                    <OrderItemReviewBox
+                      orderId={ord.id}
+                      orderNo={ord.orderNo}
+                      defaultName={
+                        activeCustomer?.name || ord.customerName || ""
+                      }
+                      items={ord.items}
+                      myReviews={myReviews}
+                      onSaved={(rev) => {
+                        if (rev.productId) {
+                          setMyReviews((prev) => ({
+                            ...prev,
+                            [rev.productId!]: rev,
+                          }));
+                        }
+                      }}
+                    />
                   )}
                 </div>
               );

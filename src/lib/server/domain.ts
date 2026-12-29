@@ -587,10 +587,13 @@ export function serializeOrderRow(o: Record<string, unknown>) {
     customerPhone: cust?.phone ?? String(addr.phone ?? ""),
     items: items.map((it) => {
       const variant = it.variant as
-        | { product?: { brand?: string; images?: string[] } }
+        | {
+            productId?: string;
+            product?: { id?: string; brand?: string; images?: string[] };
+          }
         | undefined;
       return {
-        productId: "",
+        productId: String(variant?.productId ?? variant?.product?.id ?? ""),
         variantId: it.variantId,
         productName: it.productName,
         brand: variant?.product?.brand ?? "AMIN",

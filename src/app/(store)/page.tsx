@@ -10,6 +10,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
+import { HomeReviewsSection } from "@/components/store/HomeReviewsSection";
 import { ProductCard } from "@/components/store/ProductCard";
 import {
   getCachedMediaObjectUrl,
@@ -606,6 +607,9 @@ export default function HomePage() {
               ))}
         </div>
       </section>
+
+      {/* 6. Admin-Curated Client Reviews (Single Static or Auto-Sliding Carousel) */}
+      <HomeReviewsSection />
     </div>
   );
 }

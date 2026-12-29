@@ -17,9 +17,12 @@ import {
   ShieldCheck,
   Truck,
 } from "lucide-react";
+import { storeFetch } from "@/lib/api";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
+import { OrderItemReviewBox } from "@/components/store/OrderItemReviewBox";
 import { formatDateIST, formatINR } from "@/lib/format";
+import { ProductReview } from "@/lib/types";
 
 export default function OrderDetailPage({
   params,
@@ -27,9 +30,33 @@ export default function OrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { orders, refreshOrderTracking } = useAppState();
+  const { orders, activeCustomer, refreshOrderTracking } = useAppState();
   const order = orders.find((o) => o.id === id);
   const [refreshingTrack, setRefreshingTrack] = useState(false);
+  const [myReviews, setMyReviews] = useState<Record<string, ProductReview>>({});
+
+  useEffect(() => {
+    if (!activeCustomer) {
+      setMyReviews({});
+      return;
+    }
+    let cancelled = false;
+    storeFetch<{ reviews?: ProductReview[] }>("/reviews?my=1", {
+      cache: "no-store",
+    })
+      .then((res) => {
+        if (cancelled) return;
+        const map: Record<string, ProductReview> = {};
+        for (const r of res.reviews ?? []) {
+          if (r.productId) map[r.productId] = r;
+        }
+        setMyReviews(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCustomer]);
   const trackOrderId = order?.id;
   const trackHasShipment = Boolean(order?.awbCode || order?.shipprimeOrderId);
   const trackIsAttempt = order?.isIncompleteAttempt;
@@ -386,6 +413,27 @@ export default function OrderDetailPage({
                   </div>
                 ))}
               </div>
+
+              {!order.isIncompleteAttempt &&
+                order.orderStatus !== "CANCELLED" && (
+                  <OrderItemReviewBox
+                    orderId={order.id}
+                    orderNo={order.orderNo}
+                    defaultName={
+                      activeCustomer?.name || order.customerName || ""
+                    }
+                    items={order.items}
+                    myReviews={myReviews}
+                    onSaved={(rev) => {
+                      if (rev.productId) {
+                        setMyReviews((prev) => ({
+                          ...prev,
+                          [rev.productId!]: rev,
+                        }));
+                      }
+                    }}
+                  />
+                )}
             </section>
           </div>
 

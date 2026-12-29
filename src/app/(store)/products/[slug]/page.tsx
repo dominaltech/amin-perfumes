@@ -21,6 +21,7 @@ import {
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { formatINR } from "@/lib/format";
 import { ProductCard } from "@/components/store/ProductCard";
+import { ProductReviewsSection } from "@/components/store/ProductReviewsSection";
 
 export default function ProductDetailPage({
   params,
@@ -494,6 +495,14 @@ export default function ProductDetailPage({
             </div>
           </div>
         </div>
+
+        {/* Verified Customer Reviews */}
+        <ProductReviewsSection
+          productId={product.id}
+          productName={product.name}
+          initialRating={product.rating}
+          initialCount={product.reviewCount}
+        />
 
         {/* Related Fragrances */}
         <section className="mt-16 border-t border-[#E6DDD5] pt-12">
