@@ -442,7 +442,7 @@ export default function ProductDetailPage({
               </div>
               <div className="mt-4">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                  Top Notes
+                  Notes
                 </p>
                 <p className="mt-1 text-xs font-medium text-[#654D3E]">
                   {product.topNotes.length > 0

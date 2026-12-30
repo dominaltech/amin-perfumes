@@ -140,7 +140,7 @@ export default function HomePage() {
   const categoryTiles = useMemo(() => {
     const src =
       Array.isArray(settings.categoryConfig) &&
-      settings.categoryConfig.length > 0
+        settings.categoryConfig.length > 0
         ? settings.categoryConfig
         : DEFAULT_CATEGORY_TILES;
     return src
@@ -203,7 +203,7 @@ export default function HomePage() {
         // If browser requires gesture before audio autoplay, start muted & offer 1-tap unmute
         video.muted = true;
         setVideoMutedNotice(true);
-        await video.play().catch(() => {});
+        await video.play().catch(() => { });
       }
     };
 
@@ -287,11 +287,10 @@ export default function HomePage() {
             return (
               <div
                 key={slide.id}
-                className={`absolute inset-0 h-full w-full transition-all duration-700 ease-out ${
-                  isActive
+                className={`absolute inset-0 h-full w-full transition-all duration-700 ease-out ${isActive
                     ? "z-10 opacity-100 blur-0 scale-100"
                     : "z-0 opacity-0 blur-md scale-105 pointer-events-none"
-                }`}
+                  }`}
               >
                 <img
                   src={slide.image}
@@ -301,47 +300,42 @@ export default function HomePage() {
                   className="absolute inset-0 h-full w-full object-cover object-center"
                 />
                 <div
-                  className={`absolute inset-0 ${
-                    slide.theme === "dark"
+                  className={`absolute inset-0 ${slide.theme === "dark"
                       ? "bg-gradient-to-b from-[#3B2C23]/75 via-[#3B2C23]/30 to-[#3B2C23]/55"
                       : "bg-gradient-to-b from-[#3B2C23]/60 via-[#F8F5F2]/45 to-[#3B2C23]/25"
-                  }`}
+                    }`}
                 />
 
                 <div className="relative z-20 mx-auto flex h-full max-w-4xl flex-col items-center justify-start px-5 pt-20 sm:pt-24 text-center">
                   <p
-                    className={`font-serif text-lg sm:text-xl italic ${
-                      slide.theme === "dark"
+                    className={`font-serif text-lg sm:text-xl italic ${slide.theme === "dark"
                         ? "text-[#EFE9E3]"
                         : "text-[#654D3E]"
-                    }`}
+                      }`}
                   >
                     {slide.eyebrow}
                   </p>
                   <h1
-                    className={`mt-1 font-serif text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.04] ${
-                      slide.theme === "dark" ? "text-white" : "text-[#654D3E]"
-                    }`}
+                    className={`mt-1 font-serif text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.04] ${slide.theme === "dark" ? "text-white" : "text-[#654D3E]"
+                      }`}
                   >
                     {slide.title}
                   </h1>
                   <p
-                    className={`mt-2.5 max-w-lg text-xs sm:text-sm font-medium ${
-                      slide.theme === "dark"
+                    className={`mt-2.5 max-w-lg text-xs sm:text-sm font-medium ${slide.theme === "dark"
                         ? "text-white/90"
                         : "text-[#654D3E]"
-                    }`}
+                      }`}
                   >
                     {slide.subtitle}
                   </p>
                   <div className="mt-5">
                     <Link
                       href={slide.link}
-                      className={`inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors ${
-                        slide.theme === "dark"
+                      className={`inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors ${slide.theme === "dark"
                           ? "bg-white text-[#2B1D16] hover:bg-[#EFE9E3]"
                           : "bg-[#654D3E] text-white hover:bg-[#4e3b2f]"
-                      }`}
+                        }`}
                     >
                       {slide.ctaLabel || "Shop Now"}
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -381,11 +375,10 @@ export default function HomePage() {
                   type="button"
                   aria-label={`Slide ${idx + 1}`}
                   onClick={() => setSlideIdx(idx)}
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    idx === safeSlideIdx
+                  className={`h-2 rounded-full transition-all duration-300 ${idx === safeSlideIdx
                       ? "w-5 bg-white"
                       : "w-2 bg-white/45 hover:bg-white/75"
-                  }`}
+                    }`}
                 />
               ))}
             </div>
@@ -408,11 +401,10 @@ export default function HomePage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setBestsellerTab(tab.id)}
-                    className={`relative text-[11px] sm:text-xs font-semibold tracking-[0.14em] uppercase transition-colors cursor-pointer ${
-                      active
+                    className={`relative text-[11px] sm:text-xs font-semibold tracking-[0.14em] uppercase transition-colors cursor-pointer ${active
                         ? "text-[#654D3E]"
                         : "text-[#8C705F] hover:text-[#654D3E]"
-                    }`}
+                      }`}
                   >
                     {tab.label}
                     {active && (
@@ -439,16 +431,16 @@ export default function HomePage() {
         <div className="mt-7 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {loading && activeProducts.length === 0
             ? Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="animate-pulse space-y-3">
-                  <div className="aspect-square bg-[#F8F5F2]" />
-                  <div className="h-3 w-1/3 bg-[#F0E9E2]" />
-                  <div className="h-4 w-3/4 bg-[#F0E9E2]" />
-                  <div className="h-8 w-full bg-[#F8F5F2]" />
-                </div>
-              ))
+              <div key={i} className="animate-pulse space-y-3">
+                <div className="aspect-square bg-[#F8F5F2]" />
+                <div className="h-3 w-1/3 bg-[#F0E9E2]" />
+                <div className="h-4 w-3/4 bg-[#F0E9E2]" />
+                <div className="h-8 w-full bg-[#F8F5F2]" />
+              </div>
+            ))
             : bestsellers.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+              <ProductCard key={product.id} product={product} />
+            ))}
         </div>
       </section>
 
@@ -535,7 +527,7 @@ export default function HomePage() {
                     const v = promoVideoRef.current;
                     if (!v) return;
                     v.muted = false;
-                    void v.play().catch(() => {});
+                    void v.play().catch(() => { });
                     setVideoMutedNotice(false);
                   }}
                   className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#E6DDD5] bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-[#654D3E] shadow-md backdrop-blur-xs hover:bg-white cursor-pointer"
@@ -595,16 +587,16 @@ export default function HomePage() {
         <div className="mt-7 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {loading && activeProducts.length === 0
             ? Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="animate-pulse space-y-3">
-                  <div className="aspect-square bg-[#F8F5F2]" />
-                  <div className="h-3 w-1/3 bg-[#F0E9E2]" />
-                  <div className="h-4 w-3/4 bg-[#F0E9E2]" />
-                  <div className="h-8 w-full bg-[#F8F5F2]" />
-                </div>
-              ))
+              <div key={i} className="animate-pulse space-y-3">
+                <div className="aspect-square bg-[#F8F5F2]" />
+                <div className="h-3 w-1/3 bg-[#F0E9E2]" />
+                <div className="h-4 w-3/4 bg-[#F0E9E2]" />
+                <div className="h-8 w-full bg-[#F8F5F2]" />
+              </div>
+            ))
             : newArrivals.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
+              <ProductCard key={product.id} product={product} />
+            ))}
         </div>
       </section>
 
