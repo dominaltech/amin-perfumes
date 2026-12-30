@@ -99,11 +99,15 @@ export default function ProductDetailPage({
     touchStartX.current = null;
   };
 
+  const hasFreeDelivery = Boolean(product.showFreeDelivery);
+
   const checkPincode = (e: React.FormEvent) => {
     e.preventDefault();
     if (/^\d{6}$/.test(pincode.trim())) {
       setPincodeStatus(
-        `Free Delivery Across India to ${pincode} — Estimated 2–3 business days.`
+        hasFreeDelivery
+          ? `Free Delivery Across India to ${pincode} — Estimated 2–3 business days.`
+          : `Standard Pan-India Delivery to ${pincode} — Estimated 2–3 business days.`
       );
     } else {
       setPincodeStatus("Please enter a valid 6-digit Indian pincode.");
@@ -295,10 +299,12 @@ export default function ProductDetailPage({
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded border border-[#D9C7B2] bg-[#FAF6F0] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#654D3E]">
-                  <Truck className="h-3.5 w-3.5 text-[#B88933]" />
-                  Free Delivery Across India
-                </span>
+                {hasFreeDelivery && (
+                  <span className="inline-flex items-center gap-1.5 rounded border border-[#D9C7B2] bg-[#FAF6F0] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#654D3E]">
+                    <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                    Free Delivery Across India
+                  </span>
+                )}
                 {discoveryRewardEligible && !product.isDiscoverySet && (
                   <span className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">
                     {settings.discoveryRewardType === "PERCENT"
@@ -439,7 +445,9 @@ export default function ProductDetailPage({
                   Top Notes
                 </p>
                 <p className="mt-1 text-xs font-medium text-[#654D3E]">
-                  {product.topNotes.join(", ")}
+                  {product.topNotes.length > 0
+                    ? product.topNotes.join(", ")
+                    : "Signature House Blend"}
                 </p>
               </div>
 

@@ -70,6 +70,7 @@ function loadCashfreeScript(): Promise<boolean> {
 export default function CheckoutPage() {
   const router = useRouter();
   const {
+    products,
     cart,
     cartSubtotal,
     appliedCoupon,
@@ -1143,10 +1144,16 @@ export default function CheckoutPage() {
                   )}
                 </span>
               </div>
-              <div className="flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
-                <Truck className="h-3.5 w-3.5 text-[#B88933]" />
-                Free Delivery Across India
-              </div>
+              {cart.some((item) =>
+                Boolean(
+                  products.find((p) => p.id === item.productId)?.showFreeDelivery
+                )
+              ) && (
+                <div className="flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
+                  <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                  Free Delivery Across India
+                </div>
+              )}
               {liveQuote?.serviceable &&
                 /^\d{6}$/.test(effectivePincode) &&
                 liveQuote.estimatedDelivery && (

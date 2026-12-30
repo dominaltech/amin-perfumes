@@ -10,6 +10,7 @@ import { formatINR } from "@/lib/format";
 export function CartDrawer() {
   const router = useRouter();
   const {
+    products,
     cart,
     cartCount,
     cartSubtotal,
@@ -36,6 +37,11 @@ export function CartDrawer() {
       document.body.style.overflow = prevOverflow;
     };
   }, [cartDrawerOpen]);
+
+  const hasFreeDeliveryItem = cart.some((item) => {
+    const prod = products.find((p) => p.id === item.productId);
+    return Boolean(prod?.showFreeDelivery);
+  });
 
   if (!cartDrawerOpen) return null;
 
@@ -76,14 +82,16 @@ export function CartDrawer() {
           </button>
         </div>
 
-        <div className="bg-[#F9F6F0] px-6 py-3 border-b border-[#E5DFD3]">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#654D3E]">
-            <Truck className="h-4 w-4 text-[#B88933]" />
-            <span className="font-semibold text-[#654D3E]">
-              Free Delivery Across India
-            </span>
+        {hasFreeDeliveryItem && (
+          <div className="bg-[#F9F6F0] px-6 py-3 border-b border-[#E5DFD3]">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#654D3E]">
+              <Truck className="h-4 w-4 text-[#B88933]" />
+              <span className="font-semibold text-[#654D3E]">
+                Free Delivery Across India
+              </span>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4">
           {cart.length === 0 ? (

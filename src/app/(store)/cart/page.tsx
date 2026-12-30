@@ -10,6 +10,7 @@ import { formatINR } from "@/lib/format";
 export default function CartPage() {
   const router = useRouter();
   const {
+    products,
     cart,
     cartSubtotal,
     updateCartQty,
@@ -23,6 +24,11 @@ export default function CartPage() {
 
   const [couponCode, setCouponCode] = useState("");
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
+
+  const hasFreeDeliveryItem = cart.some((item) => {
+    const prod = products.find((p) => p.id === item.productId);
+    return Boolean(prod?.showFreeDelivery);
+  });
 
   const discount = appliedCoupon
     ? appliedCoupon.type === "PERCENT"
@@ -224,10 +230,12 @@ export default function CartPage() {
                 </div>
               )}
 
-              <div className="mt-4 flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
-                <Truck className="h-3.5 w-3.5 text-[#B88933]" />
-                Free Delivery Across India
-              </div>
+              {hasFreeDeliveryItem && (
+                <div className="mt-4 flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
+                  <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                  Free Delivery Across India
+                </div>
+              )}
 
               <button
                 type="button"

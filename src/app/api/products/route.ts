@@ -53,6 +53,10 @@ export async function GET() {
           Boolean(p.isDiscoverySet) ||
           String(p.slug ?? "").toLowerCase().startsWith("discovery-set") ||
           String(p.name ?? "").trim().toLowerCase() === "discovery set",
+        showFreeDelivery:
+          p.showFreeDelivery !== undefined && p.showFreeDelivery !== null
+            ? Boolean(p.showFreeDelivery)
+            : String(p.category ?? "").trim().toLowerCase() === "perfumes",
         variants: variants.map((v) => ({
           id: v.id,
           productId: v.productId,

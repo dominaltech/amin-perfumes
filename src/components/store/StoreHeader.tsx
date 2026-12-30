@@ -24,11 +24,11 @@ const NAV_ITEMS = [
   { label: "Shop All", href: "/products" },
   {
     label: "Perfumes",
-    href: "/products?category=Men",
+    href: "/products?category=Perfumes",
     children: [
+      { label: "Perfumes", href: "/products?category=Perfumes", category: "Perfumes" },
       { label: "Men's Perfumes", href: "/products?category=Men", category: "Men" },
       { label: "Women's Perfumes", href: "/products?category=Women", category: "Women" },
-      { label: "Unisex Signatures", href: "/products?category=Unisex", category: "Unisex" },
       { label: "Oud & Woody Notes", href: "/products?scent=Oud+%26+Woody", category: "Oud" },
       { label: "Floral & Rose Notes", href: "/products?scent=Floral+%26+Rose", category: "Women" },
     ],
@@ -40,12 +40,33 @@ const NAV_ITEMS = [
   { label: "Bestsellers", href: "/products?sort=bestsellers" },
 ];
 
+const ANNOUNCEMENT_SLIDES = [
+  {
+    text: "Loved. Rated. Repeated. — Shop Bestsellers",
+    href: "/products?sort=bestsellers",
+  },
+  {
+    text: "Free Delivery Across India for Perfumes",
+    href: "/products?category=Perfumes",
+  },
+  {
+    text: "Small-Batch Perfumes, Pure Attars & Oud — Dispatched Fresh Daily",
+    href: "/products",
+  },
+];
+
 const MENU_CATEGORIES = [
   {
     label: "Shop All",
     subtitle: "Complete Luxury Collection",
     href: "/products",
     category: "",
+  },
+  {
+    label: "Perfumes",
+    subtitle: "Signature Luxury Eau de Parfums",
+    href: "/products?category=Perfumes",
+    category: "Perfumes",
   },
   {
     label: "Perfumes (Men)",
@@ -58,12 +79,6 @@ const MENU_CATEGORIES = [
     subtitle: "Saffron, Rose & Floral Extraits",
     href: "/products?category=Women",
     category: "Women",
-  },
-  {
-    label: "Unisex Reserve",
-    subtitle: "Signature Musk & Oud Blends",
-    href: "/products?category=Unisex",
-    category: "Unisex",
   },
   {
     label: "Pure Attar",
@@ -149,6 +164,14 @@ export function StoreHeader() {
   const [searchQuery, setSearchQuery] = useState("");
   const [megaOpen, setMegaOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [announceIdx, setAnnounceIdx] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setAnnounceIdx((prev) => (prev + 1) % ANNOUNCEMENT_SLIDES.length);
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const isHome = pathname === "/";
   const transparentMode = isHome && !scrolled;
@@ -226,21 +249,43 @@ export function StoreHeader() {
               : "border-b border-neutral-100 px-4 py-1.5 opacity-100"
             }`}
         >
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-            <span className="hidden md:inline text-[10.5px] font-medium text-neutral-500">
-              Free Delivery Across India
-            </span>
-            <p className="mx-auto text-center font-medium truncate">
-              <span className="text-[#8C705F]">✦</span> Loved. Rated. Repeated.{" "}
-              <Link
-                href="/products?sort=bestsellers"
-                className="underline underline-offset-2 hover:text-[#8C705F]"
-              >
-                Shop Bestsellers
-              </Link>{" "}
-              <span className="text-[#8C705F]">✦</span>
-            </p>
-            <div className="hidden md:flex items-center gap-3 text-[10.5px] font-medium text-neutral-600">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+            <div className="hidden md:flex items-center gap-1.5 text-[10px]">
+              {ANNOUNCEMENT_SLIDES.map((s, idx) => (
+                <button
+                  key={s.text}
+                  type="button"
+                  onClick={() => setAnnounceIdx(idx)}
+                  aria-label={`Slide ${idx + 1}`}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    announceIdx === idx ? "w-4 bg-[#8C705F]" : "w-1.5 bg-[#D9C7B2]"
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div className="relative h-5 flex-1 overflow-hidden text-center">
+              {ANNOUNCEMENT_SLIDES.map((slide, idx) => (
+                <Link
+                  key={slide.text}
+                  href={slide.href}
+                  className={`absolute inset-0 flex items-center justify-center font-medium transition-all duration-500 ${
+                    announceIdx === idx
+                      ? "translate-y-0 opacity-100 pointer-events-auto"
+                      : idx < announceIdx
+                        ? "-translate-y-full opacity-0 pointer-events-none"
+                        : "translate-y-full opacity-0 pointer-events-none"
+                  }`}
+                >
+                  <span className="truncate px-2">
+                    <span className="text-[#8C705F]">✦</span> {slide.text}{" "}
+                    <span className="text-[#8C705F]">✦</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+
+            <div className="hidden md:flex items-center gap-3 text-[10.5px] font-medium text-neutral-600 shrink-0">
               <Link href="/orders" className="hover:text-[#654D3E]">
                 Track Order
               </Link>

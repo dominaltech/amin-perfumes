@@ -12,7 +12,7 @@ const CATEGORIES: GenderCategory[] = [
   "Attar",
   "Men",
   "Women",
-  "Unisex",
+  "Perfumes",
   "Bakhoor",
   "Gift Sets",
   "Items",

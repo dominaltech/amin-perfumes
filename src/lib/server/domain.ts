@@ -28,7 +28,7 @@ export const DEFAULT_CATEGORY_CONFIG: CategoryConfigItem[] = [
   { slug: "Attar", label: "Pure Attar", subtitle: "Concentrated Perfume Oils", imageUrl: "", sortOrder: 2, isVisible: true },
   { slug: "Men", label: "Men", subtitle: "Woody, Marine & Spicy EDPs", imageUrl: "", sortOrder: 3, isVisible: true },
   { slug: "Women", label: "Women", subtitle: "Saffron, Rose & Floral Extraits", imageUrl: "", sortOrder: 4, isVisible: true },
-  { slug: "Unisex", label: "Unisex", subtitle: "Signature Musk & Oud Blends", imageUrl: "", sortOrder: 5, isVisible: true },
+  { slug: "Perfumes", label: "Perfumes", subtitle: "Signature Luxury Eau de Parfums", imageUrl: "", sortOrder: 5, isVisible: true },
   { slug: "Bakhoor", label: "Bakhoor", subtitle: "Home Incense & Brass Burners", imageUrl: "", sortOrder: 6, isVisible: true },
   { slug: "Gift Sets", label: "Gift Sets", subtitle: "Velvet Coffrets & Discovery Boxes", imageUrl: "", sortOrder: 7, isVisible: true },
   { slug: "Items", label: "Items", subtitle: "Standalone Luxury Essentials", imageUrl: "", sortOrder: 8, isVisible: true },

@@ -116,7 +116,7 @@ const DEFAULT_CATEGORY_TILES: CategoryConfigItem[] = [
   { slug: "Attar", label: "Pure Attar", imageUrl: "", sortOrder: 2, isVisible: true },
   { slug: "Men", label: "Men", imageUrl: "", sortOrder: 3, isVisible: true },
   { slug: "Women", label: "Women", imageUrl: "", sortOrder: 4, isVisible: true },
-  { slug: "Unisex", label: "Unisex", imageUrl: "", sortOrder: 5, isVisible: true },
+  { slug: "Perfumes", label: "Perfumes", imageUrl: "", sortOrder: 5, isVisible: true },
   { slug: "Bakhoor", label: "Bakhoor", imageUrl: "", sortOrder: 6, isVisible: true },
   { slug: "Gift Sets", label: "Gift Sets", imageUrl: "", sortOrder: 7, isVisible: true },
 ];
