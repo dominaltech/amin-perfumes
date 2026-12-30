@@ -182,29 +182,24 @@ export default function HomePage() {
   const touchStartX = useRef<number | null>(null);
   const promoSectionRef = useRef<HTMLElement | null>(null);
   const promoVideoRef = useRef<HTMLVideoElement | null>(null);
-  const [videoMutedNotice, setVideoMutedNotice] = useState(false);
+  const userUnmutedRef = useRef(false);
+  const [videoMutedNotice, setVideoMutedNotice] = useState(true);
 
   useEffect(() => {
     const section = promoSectionRef.current;
     const video = promoVideoRef.current;
     if (!section || !video || !cachedVideoSrc) return;
 
-    const tryPlayWithSound = async () => {
+    const startPlayback = async () => {
       try {
         video.currentTime = 0;
       } catch {
         // ignore seek error before metadata ready
       }
-      try {
-        video.muted = false;
-        await video.play();
-        setVideoMutedNotice(false);
-      } catch {
-        // If browser requires gesture before audio autoplay, start muted & offer 1-tap unmute
-        video.muted = true;
-        setVideoMutedNotice(true);
-        await video.play().catch(() => { });
-      }
+      const shouldMute = !userUnmutedRef.current;
+      video.muted = shouldMute;
+      setVideoMutedNotice(shouldMute);
+      await video.play().catch(() => { });
     };
 
     const observer = new IntersectionObserver(
@@ -212,7 +207,7 @@ export default function HomePage() {
         const entry = entries[0];
         if (!entry) return;
         if (entry.isIntersecting) {
-          void tryPlayWithSound();
+          void startPlayback();
         } else {
           video.pause();
           try {
@@ -500,7 +495,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. Clean White-Background Promo Video Showcase (Auto-Starts with Sound When In View) */}
+      {/* 4. Clean White-Background Promo Video Showcase (Muted by Default When In View) */}
       {cachedVideoSrc && (
         <section
           ref={promoSectionRef}
@@ -513,11 +508,16 @@ export default function HomePage() {
                 ref={promoVideoRef}
                 key={cachedVideoSrc}
                 src={cachedVideoSrc}
+                muted
                 loop
                 playsInline
                 controls
                 preload="auto"
-                onVolumeChange={(e) => setVideoMutedNotice(e.currentTarget.muted)}
+                onVolumeChange={(e) => {
+                  const muted = e.currentTarget.muted;
+                  userUnmutedRef.current = !muted;
+                  setVideoMutedNotice(muted);
+                }}
                 className="mx-auto block h-auto max-h-[72vh] w-full bg-white object-contain sm:max-h-[520px]"
               />
               {videoMutedNotice && (
@@ -526,6 +526,7 @@ export default function HomePage() {
                   onClick={() => {
                     const v = promoVideoRef.current;
                     if (!v) return;
+                    userUnmutedRef.current = true;
                     v.muted = false;
                     void v.play().catch(() => { });
                     setVideoMutedNotice(false);
@@ -542,6 +543,7 @@ export default function HomePage() {
                   onClick={() => {
                     const v = promoVideoRef.current;
                     if (!v) return;
+                    userUnmutedRef.current = false;
                     v.muted = true;
                     setVideoMutedNotice(true);
                   }}
