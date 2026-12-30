@@ -26,6 +26,8 @@ import { Address } from "@/lib/types";
 interface LiveShippingQuote {
   serviceable: boolean;
   deliveryCharge?: number;
+  discoveryDiscount?: number;
+  discoveryRewardApplied?: boolean;
   courierName?: string | null;
   zone?: string | null;
   minDays?: number | null;
@@ -72,6 +74,7 @@ export default function CheckoutPage() {
     cartSubtotal,
     appliedCoupon,
     settings,
+    discoveryRewardAmount,
     activeCustomer,
     createCashfreeSession,
     verifyCashfreeOrder,
@@ -79,6 +82,7 @@ export default function CheckoutPage() {
     updateCartQty,
     removeFromCart,
     clearCart,
+    refreshCustomerSession,
     showToast,
   } = useAppState();
 
@@ -314,7 +318,7 @@ export default function CheckoutPage() {
   const cartSignature = cart.map((c) => `${c.variantId}:${c.qty}`).join(",");
   const quoteKey =
     cartSignature && /^\d{6}$/.test(effectivePincode)
-      ? `${effectivePincode}|${activeStateToValidate}|${appliedCoupon?.code ?? ""}|${cartSignature}`
+      ? `${effectivePincode}|${activeStateToValidate}|${appliedCoupon?.code ?? ""}|${activeCustomer?.id ?? ""}|${cartSignature}`
       : "";
 
   useEffect(() => {
@@ -390,7 +394,7 @@ export default function CheckoutPage() {
         const [variantId, qtyStr] = entry.split(":");
         return { variantId, qty: Math.max(1, Number(qtyStr) || 1) };
       });
-    const nextQuoteKey = `${cleanPin}||${appliedCoupon?.code ?? ""}|${cartSignature}`;
+    const nextQuoteKey = `${cleanPin}||${appliedCoupon?.code ?? ""}|${activeCustomer?.id ?? ""}|${cartSignature}`;
 
     try {
       const [res] = await Promise.all([
@@ -451,14 +455,11 @@ export default function CheckoutPage() {
     Boolean(quoteKey && (quoteState.key !== quoteKey || quoteState.loading));
   const liveQuote = quoteState.key === quoteKey ? quoteState.quote : null;
 
-  const fallbackDelivery = cartSubtotal === 0 ? 0 : settings.deliveryCharge;
-  const delivery =
-    liveQuote?.serviceable && liveQuote.deliveryCharge != null
-      ? liveQuote.deliveryCharge
-      : /^\d{6}$/.test(effectivePincode)
-        ? fallbackDelivery
-        : 0;
-  const total = Math.max(0, cartSubtotal - discount + delivery);
+  const effectiveDiscoveryDiscount =
+    liveQuote?.discoveryDiscount != null
+      ? liveQuote.discoveryDiscount
+      : discoveryRewardAmount;
+  const total = Math.max(0, cartSubtotal - discount - effectiveDiscoveryDiscount);
   const incompleteNewPin = pincode.length > 0 && pincode.length < 6;
   const pinPendingSave =
     /^\d{6}$/.test(activePincode) && committedNewPin !== activePincode;
@@ -1117,26 +1118,34 @@ export default function CheckoutPage() {
                   <span>-{formatINR(discount)}</span>
                 </div>
               )}
-              <div className="flex justify-between">
-                <span className="text-neutral-600">Shipping</span>
-                <span className="font-semibold">
+              {effectiveDiscoveryDiscount > 0 && (
+                <div className="rounded border border-emerald-200 bg-emerald-50/90 px-3 py-2 text-[11px] text-emerald-900">
+                  <div className="flex justify-between font-bold text-emerald-800">
+                    <span>Discovery Set Credit</span>
+                    <span>-{formatINR(effectiveDiscoveryDiscount)}</span>
+                  </div>
+                  <p className="mt-0.5 text-[10px] text-emerald-700">
+                    One-time discount unlocked from your Discovery Set purchase (this phone number).
+                  </p>
+                </div>
+              )}
+              <div className="flex justify-between items-center">
+                <span className="text-neutral-600">Delivery Across India</span>
+                <span className="font-semibold text-emerald-700">
                   {quoteLoading ? (
                     <span className="inline-flex items-center gap-1 text-neutral-500">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Calculating...
+                      <Loader2 className="h-3 w-3 animate-spin" /> Checking...
                     </span>
                   ) : incompleteNewPin || pincodeUnserviceable ? (
                     <span className="text-red-600">Invalid Pincode</span>
-                  ) : pinPendingSave ? (
-                    <span className="text-neutral-500">Click Save</span>
-                  ) : !/^\d{6}$/.test(effectivePincode) &&
-                    settings.shipprimeLiveRatesEnabled ? (
-                    <span className="text-neutral-500">Enter Pincode</span>
-                  ) : delivery === 0 ? (
-                    "FREE"
                   ) : (
-                    formatINR(delivery)
+                    "FREE"
                   )}
                 </span>
+              </div>
+              <div className="flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
+                <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                Free Delivery Across India
               </div>
               {liveQuote?.serviceable &&
                 /^\d{6}$/.test(effectivePincode) &&
@@ -1349,6 +1358,7 @@ export default function CheckoutPage() {
                       true
                     );
                     clearCart();
+                    void refreshCustomerSession();
                     setCodSuccessOrder({
                       orderId: res.orderId,
                       orderNo: res.orderNo,

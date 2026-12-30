@@ -32,11 +32,13 @@ export default function ProductDetailPage({
   const router = useRouter();
   const {
     products,
+    settings,
     addToCart,
     activeCustomer,
     setAccountPromptOpen,
     wishlistIds,
     toggleWishlist,
+    discoveryRewardEligible,
   } = useAppState();
 
   const product = products.find((p) => p.slug === slug) ?? products[0];
@@ -101,7 +103,7 @@ export default function ProductDetailPage({
     e.preventDefault();
     if (/^\d{6}$/.test(pincode.trim())) {
       setPincodeStatus(
-        `Express Air Delivery available to ${pincode}: Estimated 2–3 business days.`
+        `Free Delivery Across India to ${pincode} — Estimated 2–3 business days.`
       );
     } else {
       setPincodeStatus("Please enter a valid 6-digit Indian pincode.");
@@ -283,16 +285,26 @@ export default function ProductDetailPage({
                 <span>•</span>
                 {outOfStock ? (
                   <span className="font-semibold text-red-600">
-                    Out of Stock in {selectedVariant.mlSize}
-                  </span>
-                ) : lowStock ? (
-                  <span className="font-semibold text-amber-700">
-                    Low Stock — Only {selectedVariant.stock} units remaining
+                    Out of Stock
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> In Stock (
-                    {selectedVariant.stock} available)
+                    <CheckCircle2 className="h-3.5 w-3.5" /> In Stock
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded border border-[#D9C7B2] bg-[#FAF6F0] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#654D3E]">
+                  <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                  Free Delivery Across India
+                </span>
+                {discoveryRewardEligible && !product.isDiscoverySet && (
+                  <span className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">
+                    {settings.discoveryRewardType === "PERCENT"
+                      ? `${settings.discoveryRewardValue ?? 499}%`
+                      : formatINR(Number(settings.discoveryRewardValue ?? 499))}{" "}
+                    Discovery Set Credit Unlocked at Checkout
                   </span>
                 )}
               </div>

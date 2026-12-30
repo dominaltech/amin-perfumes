@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAuthCustomerId } from "@/lib/server/auth";
 import { computeOrderQuote, paiseToRupees, QuoteItemInput } from "@/lib/server/domain";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
+    const customerId = getAuthCustomerId(req) ?? undefined;
     const body = (await req.json()) as {
       pincode?: string;
       state?: string;
@@ -30,6 +32,7 @@ export async function POST(req: NextRequest) {
       pincode: cleanPin,
       state: body.state,
       checkServiceability: true,
+      customerId,
     });
 
     return NextResponse.json(
@@ -37,7 +40,10 @@ export async function POST(req: NextRequest) {
         serviceable: quote.shippingQuote.serviceable,
         subtotal: paiseToRupees(quote.subtotalPaise),
         discount: paiseToRupees(quote.discountPaise),
-        deliveryCharge: paiseToRupees(quote.deliveryPaise),
+        couponDiscount: paiseToRupees(quote.couponDiscountPaise),
+        discoveryDiscount: paiseToRupees(quote.discoveryDiscountPaise),
+        discoveryRewardApplied: quote.discoveryRewardApplied,
+        deliveryCharge: 0,
         total: paiseToRupees(quote.totalPaise),
         minDays: quote.shippingQuote.minDays,
         maxDays: quote.shippingQuote.maxDays,

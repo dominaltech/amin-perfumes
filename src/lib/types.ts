@@ -64,6 +64,7 @@ export interface Product {
   isFeatured: boolean;
   isNewArrival: boolean;
   isSingleVariant?: boolean;
+  isDiscoverySet?: boolean;
   variants: ProductVariant[];
 }
 
@@ -91,6 +92,8 @@ export interface Customer {
   offlineBillsCount: number;
   totalSpend: number;
   lastVisit: string;
+  discoveryRewardUnlocked?: boolean;
+  discoveryRewardRedeemed?: boolean;
 }
 
 export interface OrderItem {
@@ -139,6 +142,7 @@ export interface OnlineOrder {
   items: OrderItem[];
   subtotal: number;
   discount: number;
+  discoveryDiscount?: number;
   couponCode?: string;
   deliveryCharge: number;
   total: number;
@@ -274,6 +278,9 @@ export interface ShopSettings {
   promoVideoTitle?: string;
   promoVideoSubtitle?: string;
   promoVideoLink?: string;
+  discoveryRewardEnabled?: boolean;
+  discoveryRewardType?: "FLAT" | "PERCENT";
+  discoveryRewardValue?: number;
 }
 
 export interface ProductReview {

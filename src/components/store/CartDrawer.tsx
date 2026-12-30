@@ -17,10 +17,10 @@ export function CartDrawer() {
     setCartDrawerOpen,
     updateCartQty,
     removeFromCart,
-    settings,
     appliedCoupon,
     applyCouponCode,
     clearCoupon,
+    discoveryRewardAmount,
     activeCustomer,
     setAccountPromptOpen,
   } = useAppState();
@@ -44,8 +44,7 @@ export function CartDrawer() {
       ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
       : Math.min(cartSubtotal, appliedCoupon.value)
     : 0;
-  const delivery = cartSubtotal === 0 ? 0 : settings.deliveryCharge;
-  const grandTotal = Math.max(0, cartSubtotal - discountAmount + delivery);
+  const grandTotal = Math.max(0, cartSubtotal - discountAmount - discoveryRewardAmount);
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,25 +78,9 @@ export function CartDrawer() {
 
         <div className="bg-[#F9F6F0] px-6 py-3 border-b border-[#E5DFD3]">
           <div className="flex items-center gap-2 text-xs font-medium text-[#654D3E]">
-            <Truck className="h-4 w-4 text-[#654D3E]" />
-            <span>
-              {settings.shipprimeLiveRatesEnabled ? (
-                <strong className="text-[#654D3E]">
-                  Live Courier Rates at Checkout
-                </strong>
-              ) : settings.deliveryCharge <= 0 ? (
-                <strong className="text-[#654D3E]">
-                  Complimentary Delivery on all orders
-                </strong>
-              ) : (
-                <>
-                  Standard Delivery:{" "}
-                  <strong className="text-[#654D3E]">
-                    {formatINR(settings.deliveryCharge)}
-                  </strong>{" "}
-                  on all orders
-                </>
-              )}
+            <Truck className="h-4 w-4 text-[#B88933]" />
+            <span className="font-semibold text-[#654D3E]">
+              Free Delivery Across India
             </span>
           </div>
         </div>
@@ -251,25 +234,19 @@ export function CartDrawer() {
                 <span>Subtotal</span>
                 <span className="font-semibold text-[#654D3E]">{formatINR(cartSubtotal)}</span>
               </div>
+              {discoveryRewardAmount > 0 && (
+                <div className="flex justify-between text-emerald-700 font-semibold">
+                  <span>Discovery Set Buyer Discount</span>
+                  <span>-{formatINR(discoveryRewardAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
-                <span>Shipping</span>
-                <span className="font-semibold text-[#654D3E]">
-                  {cartSubtotal === 0
-                    ? "—"
-                    : settings.shipprimeLiveRatesEnabled
-                    ? "Calculated at checkout"
-                    : delivery === 0
-                    ? "FREE"
-                    : formatINR(delivery)}
-                </span>
+                <span>Delivery Across India</span>
+                <span className="font-semibold text-emerald-700">FREE</span>
               </div>
               <div className="flex justify-between border-t border-[#E5DFD3] pt-2 text-sm font-bold text-[#654D3E]">
                 <span>Estimated Total</span>
-                <span>
-                  {settings.shipprimeLiveRatesEnabled && delivery > 0
-                    ? formatINR(Math.max(0, cartSubtotal - discountAmount))
-                    : formatINR(grandTotal)}
-                </span>
+                <span>{formatINR(grandTotal)}</span>
               </div>
             </div>
 

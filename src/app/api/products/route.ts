@@ -49,6 +49,10 @@ export async function GET() {
         isFeatured: p.isFeatured,
         isNewArrival: p.isNewArrival,
         isSingleVariant: Boolean(p.isSingleVariant),
+        isDiscoverySet:
+          Boolean(p.isDiscoverySet) ||
+          String(p.slug ?? "").toLowerCase().startsWith("discovery-set") ||
+          String(p.name ?? "").trim().toLowerCase() === "discovery set",
         variants: variants.map((v) => ({
           id: v.id,
           productId: v.productId,

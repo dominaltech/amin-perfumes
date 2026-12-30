@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2 } from "lucide-react";
+import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2, Truck } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { formatINR } from "@/lib/format";
 
@@ -14,12 +14,11 @@ export default function CartPage() {
     cartSubtotal,
     updateCartQty,
     removeFromCart,
-    settings,
     appliedCoupon,
     applyCouponCode,
     clearCoupon,
+    discoveryRewardAmount,
     activeCustomer,
-    setAccountPromptOpen,
   } = useAppState();
 
   const [couponCode, setCouponCode] = useState("");
@@ -30,8 +29,7 @@ export default function CartPage() {
       ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
       : Math.min(cartSubtotal, appliedCoupon.value)
     : 0;
-  const delivery = cartSubtotal === 0 ? 0 : settings.deliveryCharge;
-  const total = Math.max(0, cartSubtotal - discount + delivery);
+  const total = Math.max(0, cartSubtotal - discount - discoveryRewardAmount);
 
   const handleCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,30 +202,31 @@ export default function CartPage() {
                     <span>-{formatINR(discount)}</span>
                   </div>
                 )}
+                {discoveryRewardAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>Discovery Set Reward</span>
+                    <span>-{formatINR(discoveryRewardAmount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-neutral-600">
-                  <span>Delivery</span>
-                  <span className="font-medium text-[#141414]">
-                    {cartSubtotal === 0
-                      ? "—"
-                      : settings.shipprimeLiveRatesEnabled
-                      ? "Calculated at checkout"
-                      : delivery === 0
-                      ? "FREE"
-                      : formatINR(delivery)}
-                  </span>
+                  <span>Delivery Across India</span>
+                  <span className="font-semibold text-emerald-700">FREE</span>
                 </div>
                 <div className="flex justify-between border-t border-[#E8E2D7] pt-3 text-base font-bold">
-                  <span>
-                    {settings.shipprimeLiveRatesEnabled && delivery > 0
-                      ? "Subtotal (before shipping)"
-                      : "Total (INR)"}
-                  </span>
-                  <span>
-                    {settings.shipprimeLiveRatesEnabled && delivery > 0
-                      ? formatINR(Math.max(0, cartSubtotal - discount))
-                      : formatINR(total)}
-                  </span>
+                  <span>Total (INR)</span>
+                  <span>{formatINR(total)}</span>
                 </div>
+              </div>
+
+              {discoveryRewardAmount > 0 && (
+                <div className="mt-4 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-medium text-emerald-800">
+                  One-time <strong>{formatINR(discoveryRewardAmount)}</strong> discount applied from your previous Discovery Set purchase.
+                </div>
+              )}
+
+              <div className="mt-4 flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
+                <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                Free Delivery Across India
               </div>
 
               <button

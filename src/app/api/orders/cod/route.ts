@@ -6,6 +6,7 @@ import {
   paiseToRupees,
   rupeesToPaise,
   saveCustomerAddressIfNew,
+  syncCustomerDiscoveryRewardOnOrder,
   QuoteItemInput,
 } from "@/lib/server/domain";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
@@ -70,6 +71,7 @@ export async function POST(req: NextRequest) {
       pincode,
       state: String(addr.state ?? ""),
       checkServiceability: true,
+      customerId,
     });
 
     const codExtraPaise = rupeesToPaise(
@@ -142,6 +144,17 @@ export async function POST(req: NextRequest) {
       };
     });
     await sb.from("OrderItem").insert(itemsToInsert);
+
+    try {
+      await syncCustomerDiscoveryRewardOnOrder({
+        customerId,
+        orderId: createdOrder.id,
+        purchasedHasDiscoverySet: quote.purchasedHasDiscoverySet,
+        redeemedDiscoveryDiscountPaise: quote.discoveryDiscountPaise,
+      });
+    } catch (rewErr) {
+      console.error("[COD] Discovery reward sync error:", rewErr);
+    }
 
     if (settings.shipprimeAutoCreateOrder !== false) {
       try {

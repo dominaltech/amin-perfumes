@@ -1,5 +1,11 @@
 import crypto from "crypto";
-import { paiseToRupees, rupeesToPaise, serializeOrderRow } from "./domain";
+import {
+  isDiscoverySetProduct,
+  paiseToRupees,
+  rupeesToPaise,
+  serializeOrderRow,
+  syncCustomerDiscoveryRewardOnOrder,
+} from "./domain";
 import {
   createShipprimeOrderForOrder,
   getShipprimeRuntimeConfig,
@@ -218,6 +224,34 @@ export async function completeCashfreePaidOrder(params: {
       updatedAt: new Date().toISOString(),
     })
     .eq("id", session.id);
+
+  try {
+    const sessItems = Array.isArray(session.items)
+      ? (session.items as Array<{ variantId?: string }>)
+      : [];
+    const sessVarIds = sessItems.map((i) => i.variantId).filter(Boolean) as string[];
+    let purchasedHasDiscoverySet = false;
+    if (sessVarIds.length > 0) {
+      const { data: vProds } = await sb
+        .from("Variant")
+        .select("id, product:Product(slug, name, isDiscoverySet)")
+        .in("id", sessVarIds);
+      purchasedHasDiscoverySet = (vProds ?? []).some((vp) => {
+        const pr = Array.isArray(vp.product) ? vp.product[0] : vp.product;
+        return isDiscoverySetProduct(
+          pr as { slug?: string; name?: string; isDiscoverySet?: boolean } | null
+        );
+      });
+    }
+    await syncCustomerDiscoveryRewardOnOrder({
+      customerId: String(session.customerId),
+      orderId: String(orderId),
+      purchasedHasDiscoverySet,
+      redeemedDiscoveryDiscountPaise: Number(session.discoveryDiscountPaise ?? 0),
+    });
+  } catch (rewErr) {
+    console.error("[Cashfree] Discovery reward sync error:", rewErr);
+  }
 
   // Persist quoted parcel dimensions & courier metadata, then auto-create ShipPrime order
   const shippingQuote = (session.shippingQuote ?? null) as {

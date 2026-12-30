@@ -82,7 +82,17 @@ export async function POST(req: NextRequest) {
       pincode: cleanPin,
       state: body.address.state,
       checkServiceability: true,
+      customerId,
     });
+    if (quote.totalPaise < 100) {
+      return NextResponse.json(
+        {
+          message:
+            "Minimum ₹1 payable required for online checkout. Add another fragrance or use Cash on Delivery.",
+        },
+        { status: 400 }
+      );
+    }
     const sb = getSupabaseAdmin();
     const finalCustomerId = customerId;
 
@@ -176,6 +186,8 @@ export async function POST(req: NextRequest) {
       couponCode: quote.appliedCoupon,
       subtotalPaise: quote.subtotalPaise,
       discountPaise: quote.discountPaise,
+      discoveryDiscountPaise: quote.discoveryDiscountPaise,
+      discoveryRewardApplied: quote.discoveryRewardApplied,
       deliveryPaise: quote.deliveryPaise,
       totalPaise: quote.totalPaise,
       shippingQuote: quote.shippingQuote ?? null,
@@ -237,6 +249,8 @@ export async function POST(req: NextRequest) {
       mode: cf.mode,
       amountPaise: quote.totalPaise,
       deliveryPaise: quote.deliveryPaise,
+      discoveryDiscountPaise: quote.discoveryDiscountPaise,
+      discoveryRewardApplied: quote.discoveryRewardApplied,
       shippingQuote: quote.shippingQuote,
     });
   } catch (err) {

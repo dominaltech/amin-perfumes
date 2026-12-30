@@ -54,6 +54,8 @@ export async function GET(req: NextRequest) {
       onlineOrdersCount: orders.length,
       offlineBillsCount: bills.length,
       totalSpend: paiseToRupees(onlineSpend + offlineSpend),
+      discoveryRewardUnlocked: Boolean(c.discoveryRewardUnlocked),
+      discoveryRewardRedeemed: Boolean(c.discoveryRewardRedeemed),
     });
   } catch (err) {
     return NextResponse.json(

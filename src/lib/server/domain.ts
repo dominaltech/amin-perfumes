@@ -120,7 +120,12 @@ export interface ShippingQuoteDetails {
   pinCity?: string | null;
   pinState?: string | null;
   rates: ShipprimeRateOption[];
-  source: "free_threshold" | "shipprime_live" | "fallback_error" | "static";
+  source:
+    | "free_delivery_india"
+    | "free_threshold"
+    | "shipprime_live"
+    | "fallback_error"
+    | "static";
   note?: string;
   parcel: ComputedParcelSpec;
 }
@@ -143,10 +148,10 @@ export async function getPublicSettings() {
       gstin: "27AABCA8942K1Z5",
       invoiceFooter:
         "Thank you for choosing AMIN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",
-      deliveryCharge: 99,
+      deliveryCharge: 0,
       freeDeliveryAbove: 0,
       lowStockDefault: 8,
-      shipprimeLiveRatesEnabled: true,
+      shipprimeLiveRatesEnabled: false,
       shipprimeAutoCreateOrder: true,
       shipprimeAutoPack: false,
       shipprimePreferredTpls: ["XPRESSBEES", "DTDC", "SHADOWFAX", "DELHIVERY"],
@@ -164,6 +169,9 @@ export async function getPublicSettings() {
       promoVideoTitle: "",
       promoVideoSubtitle: "",
       promoVideoLink: "/products",
+      discoveryRewardEnabled: true,
+      discoveryRewardType: "FLAT" as const,
+      discoveryRewardValue: 499,
     };
   }
 
@@ -197,13 +205,10 @@ export async function getPublicSettings() {
         : data.email,
     gstin: data.gstin,
     invoiceFooter: data.invoiceFooter,
-    deliveryCharge: paiseToRupees(data.deliveryChargePaise),
+    deliveryCharge: 0,
     freeDeliveryAbove: 0,
     lowStockDefault: data.lowStockDefault,
-    shipprimeLiveRatesEnabled:
-      typeof data.shipprimeLiveRatesEnabled === "boolean"
-        ? data.shipprimeLiveRatesEnabled
-        : true,
+    shipprimeLiveRatesEnabled: false,
     shipprimeAutoCreateOrder:
       typeof data.shipprimeAutoCreateOrder === "boolean"
         ? data.shipprimeAutoCreateOrder
@@ -255,7 +260,79 @@ export async function getPublicSettings() {
       return raw;
     })(),
     promoVideoLink: String(data.promoVideoLink ?? "/products"),
+    discoveryRewardEnabled:
+      typeof data.discoveryRewardEnabled === "boolean"
+        ? data.discoveryRewardEnabled
+        : true,
+    discoveryRewardType:
+      String(data.discoveryRewardType ?? "FLAT").toUpperCase() === "PERCENT"
+        ? ("PERCENT" as const)
+        : ("FLAT" as const),
+    discoveryRewardValue: Math.max(
+      0,
+      Number(data.discoveryRewardValue ?? 499)
+    ),
   };
+}
+
+export function isDiscoverySetProduct(p: {
+  isDiscoverySet?: boolean | null;
+  slug?: string | null;
+  name?: string | null;
+} | null | undefined): boolean {
+  if (!p) return false;
+  if (p.isDiscoverySet) return true;
+  const slug = String(p.slug ?? "").trim().toLowerCase();
+  const name = String(p.name ?? "").trim().toLowerCase();
+  return slug.startsWith("discovery-set") || name === "discovery set";
+}
+
+export async function syncCustomerDiscoveryRewardOnOrder(params: {
+  customerId: string;
+  orderId: string;
+  purchasedHasDiscoverySet: boolean;
+  redeemedDiscoveryDiscountPaise: number;
+}) {
+  const sb = getSupabaseAdmin();
+  const nowIso = new Date().toISOString();
+
+  if (params.redeemedDiscoveryDiscountPaise > 0) {
+    await sb
+      .from("Order")
+      .update({ discoveryDiscountPaise: params.redeemedDiscoveryDiscountPaise })
+      .eq("id", params.orderId);
+
+    await sb
+      .from("Customer")
+      .update({
+        discoveryRewardRedeemed: true,
+        discoveryRewardRedeemedOrderId: params.orderId,
+        discoveryRewardRedeemedAt: nowIso,
+        updatedAt: nowIso,
+      })
+      .eq("id", params.customerId)
+      .eq("discoveryRewardRedeemed", false);
+  }
+
+  if (params.purchasedHasDiscoverySet) {
+    const { data: cust } = await sb
+      .from("Customer")
+      .select("discoveryRewardUnlocked, discoveryRewardRedeemed")
+      .eq("id", params.customerId)
+      .maybeSingle();
+
+    if (cust && !cust.discoveryRewardRedeemed && !cust.discoveryRewardUnlocked) {
+      await sb
+        .from("Customer")
+        .update({
+          discoveryRewardUnlocked: true,
+          discoveryRewardSourceOrderId: params.orderId,
+          discoveryRewardUnlockedAt: nowIso,
+          updatedAt: nowIso,
+        })
+        .eq("id", params.customerId);
+    }
+  }
 }
 
 export interface QuoteItemInput {
@@ -287,7 +364,12 @@ function formatExpectedDeliveryText(
 export async function computeOrderQuote(
   items: QuoteItemInput[],
   couponCode?: string,
-  options?: { pincode?: string; state?: string; checkServiceability?: boolean }
+  options?: {
+    pincode?: string;
+    state?: string;
+    checkServiceability?: boolean;
+    customerId?: string;
+  }
 ) {
   if (!items || items.length === 0) {
     throw new Error("Order must contain at least one item");
@@ -298,7 +380,7 @@ export async function computeOrderQuote(
   const [{ data: variants, error }, { data: rawSettings }] = await Promise.all([
     sb
       .from("Variant")
-      .select("*, product:Product(name, isActive)")
+      .select("*, product:Product(name, slug, isActive, isDiscoverySet)")
       .in("id", variantIds),
     sb.from("ShopSettings").select("*").eq("id", "default").maybeSingle(),
   ]);
@@ -307,6 +389,8 @@ export async function computeOrderQuote(
 
   const variantMap = new Map((variants ?? []).map((v) => [v.id, v]));
   let subtotalPaise = 0;
+  let eligibleNonDiscoverySubtotalPaise = 0;
+  let purchasedHasDiscoverySet = false;
   const parcelInputs: Array<{
     qty: number;
     weightGrams?: number | null;
@@ -321,7 +405,9 @@ export async function computeOrderQuote(
       throw new Error("Invalid item quantity");
     }
     const v = variantMap.get(reqItem.variantId);
-    const prod = Array.isArray(v?.product) ? v.product[0] : v?.product;
+    const prod = (Array.isArray(v?.product) ? v.product[0] : v?.product) as
+      | { name?: string; slug?: string; isActive?: boolean; isDiscoverySet?: boolean }
+      | undefined;
     if (!v || !prod?.isActive) {
       throw new Error("Selected perfume variant is unavailable");
     }
@@ -330,7 +416,13 @@ export async function computeOrderQuote(
         `Only ${v.stock} left for ${prod.name} (${v.mlSize})`
       );
     }
-    subtotalPaise += v.pricePaise * qty;
+    const linePaise = v.pricePaise * qty;
+    subtotalPaise += linePaise;
+    if (isDiscoverySetProduct(prod)) {
+      purchasedHasDiscoverySet = true;
+    } else {
+      eligibleNonDiscoverySubtotalPaise += linePaise;
+    }
     parcelInputs.push({
       qty,
       weightGrams: v.weightGrams != null ? Number(v.weightGrams) : null,
@@ -340,7 +432,7 @@ export async function computeOrderQuote(
     });
   }
 
-  let discountPaise = 0;
+  let couponDiscountPaise = 0;
   let appliedCoupon: string | null = null;
 
   if (couponCode?.trim()) {
@@ -363,51 +455,76 @@ export async function computeOrderQuote(
         `Minimum order of ₹${coupon.minOrder} required for ${code}`
       );
     }
-    discountPaise =
+    couponDiscountPaise =
       coupon.type === "PERCENT"
         ? Math.round((subtotalPaise * coupon.value) / 100)
         : Math.min(subtotalPaise, rupeesToPaise(coupon.value));
     appliedCoupon = coupon.code;
   }
 
-  const settings = rawSettings
-    ? {
-        deliveryCharge: paiseToRupees(rawSettings.deliveryChargePaise),
-        freeDeliveryAbove: paiseToRupees(rawSettings.freeDeliveryPaise),
-      }
-    : { deliveryCharge: 99, freeDeliveryAbove: 999 };
+  const rewardEnabled =
+    rawSettings && typeof rawSettings.discoveryRewardEnabled === "boolean"
+      ? rawSettings.discoveryRewardEnabled
+      : true;
+  const rewardType =
+    String(rawSettings?.discoveryRewardType ?? "FLAT").toUpperCase() === "PERCENT"
+      ? "PERCENT"
+      : "FLAT";
+  const rewardValue = Math.max(0, Number(rawSettings?.discoveryRewardValue ?? 499));
+
+  let discoveryDiscountPaise = 0;
+  if (
+    rewardEnabled &&
+    rewardValue > 0 &&
+    options?.customerId &&
+    eligibleNonDiscoverySubtotalPaise > 0
+  ) {
+    const { data: cust } = await sb
+      .from("Customer")
+      .select("discoveryRewardUnlocked, discoveryRewardRedeemed")
+      .eq("id", options.customerId)
+      .maybeSingle();
+
+    if (cust?.discoveryRewardUnlocked && !cust?.discoveryRewardRedeemed) {
+      const rawRewardPaise =
+        rewardType === "PERCENT"
+          ? Math.round((eligibleNonDiscoverySubtotalPaise * Math.min(100, rewardValue)) / 100)
+          : rupeesToPaise(rewardValue);
+
+      const remainingAfterCoupon = Math.max(0, subtotalPaise - couponDiscountPaise);
+      discoveryDiscountPaise = Math.min(
+        rawRewardPaise,
+        eligibleNonDiscoverySubtotalPaise,
+        remainingAfterCoupon
+      );
+    }
+  }
+
+  const discountPaise = couponDiscountPaise + discoveryDiscountPaise;
 
   const spConfig = await getShipprimeRuntimeConfig(
     (rawSettings as Record<string, unknown> | null) ?? null
   );
   const parcel = computeParcelSpec(parcelInputs, spConfig);
   const afterDiscount = Math.max(0, subtotalPaise - discountPaise);
-  const freeThresholdWaived = false;
 
   const cleanPin = (options?.pincode ?? "").replace(/\D/g, "").slice(0, 6);
-  let deliveryPaise = freeThresholdWaived
-    ? 0
-    : rupeesToPaise(settings.deliveryCharge);
+  const deliveryPaise = 0;
 
   let shippingQuote: ShippingQuoteDetails = {
     serviceable: true,
-    deliveryRupees: paiseToRupees(deliveryPaise),
+    deliveryRupees: 0,
     courierName: null,
     zone: null,
     minDays: null,
     maxDays: null,
     estimatedDelivery: null,
     rates: [],
-    source: freeThresholdWaived ? "free_threshold" : "static",
+    source: "free_delivery_india",
     parcel,
   };
 
-  if (
-    /^\d{6}$/.test(cleanPin) &&
-    spConfig.configured &&
-    ((spConfig.liveRatesEnabled && !freeThresholdWaived) ||
-      options?.checkServiceability)
-  ) {
+  if (/^\d{6}$/.test(cleanPin) && spConfig.configured && options?.checkServiceability) {
     try {
       const svc = await checkShipprimeServiceability({
         pickupPincode: spConfig.pickupAddress.pincode,
@@ -424,57 +541,20 @@ export async function computeOrderQuote(
       }
 
       const estText = formatExpectedDeliveryText(svc.minDays, svc.maxDays);
-
-      if (freeThresholdWaived) {
-        deliveryPaise = 0;
-        shippingQuote = {
-          serviceable: true,
-          deliveryRupees: 0,
-          courierName: svc.selectedRate?.courier ?? "Standard Delivery",
-          zone: svc.zone || null,
-          minDays: svc.minDays,
-          maxDays: svc.maxDays,
-          estimatedDelivery: estText,
-          pinCity: svc.pinCity ?? null,
-          pinState: svc.pinState ?? null,
-          rates: svc.rates,
-          source: "free_threshold",
-          parcel,
-        };
-      } else if (spConfig.liveRatesEnabled && svc.selectedRate) {
-        const liveRupees = Math.max(0, Math.round(svc.selectedRate.totalCharge));
-        deliveryPaise = rupeesToPaise(liveRupees);
-        shippingQuote = {
-          serviceable: true,
-          deliveryRupees: liveRupees,
-          courierName: svc.selectedRate.courier,
-          zone: svc.zone || null,
-          minDays: svc.minDays,
-          maxDays: svc.maxDays,
-          estimatedDelivery: estText,
-          pinCity: svc.pinCity ?? null,
-          pinState: svc.pinState ?? null,
-          rates: svc.rates,
-          source: "shipprime_live",
-          parcel,
-        };
-      } else {
-        deliveryPaise = rupeesToPaise(settings.deliveryCharge);
-        shippingQuote = {
-          serviceable: true,
-          deliveryRupees: settings.deliveryCharge,
-          courierName: svc.selectedRate?.courier ?? null,
-          zone: svc.zone || null,
-          minDays: svc.minDays,
-          maxDays: svc.maxDays,
-          estimatedDelivery: estText,
-          pinCity: svc.pinCity ?? null,
-          pinState: svc.pinState ?? null,
-          rates: svc.rates,
-          source: "static",
-          parcel,
-        };
-      }
+      shippingQuote = {
+        serviceable: true,
+        deliveryRupees: 0,
+        courierName: svc.selectedRate?.courier ?? "Standard Delivery",
+        zone: svc.zone || null,
+        minDays: svc.minDays,
+        maxDays: svc.maxDays,
+        estimatedDelivery: estText,
+        pinCity: svc.pinCity ?? null,
+        pinState: svc.pinState ?? null,
+        rates: svc.rates,
+        source: "free_delivery_india",
+        parcel,
+      };
     } catch (svcErr) {
       const msg =
         svcErr instanceof Error ? svcErr.message : "Serviceability check failed";
@@ -485,20 +565,16 @@ export async function computeOrderQuote(
       ) {
         throw svcErr;
       }
-      deliveryPaise = freeThresholdWaived
-        ? 0
-        : rupeesToPaise(settings.deliveryCharge);
       shippingQuote = {
         serviceable: true,
-        deliveryRupees: paiseToRupees(deliveryPaise),
+        deliveryRupees: 0,
         courierName: null,
         zone: null,
         minDays: null,
         maxDays: null,
         estimatedDelivery: null,
         rates: [],
-        source: freeThresholdWaived ? "free_threshold" : "fallback_error",
-        note: "Live courier rate temporarily unavailable; standard rate applied.",
+        source: "free_delivery_india",
         parcel,
       };
     }
@@ -509,6 +585,10 @@ export async function computeOrderQuote(
   return {
     subtotalPaise,
     discountPaise,
+    couponDiscountPaise,
+    discoveryDiscountPaise,
+    discoveryRewardApplied: discoveryDiscountPaise > 0,
+    purchasedHasDiscoverySet,
     deliveryPaise,
     totalPaise,
     appliedCoupon,
@@ -606,6 +686,7 @@ export function serializeOrderRow(o: Record<string, unknown>) {
     }),
     subtotal: paiseToRupees(Number(o.subtotalPaise ?? 0)),
     discount: paiseToRupees(Number(o.discountPaise ?? 0)),
+    discoveryDiscount: paiseToRupees(Number(o.discoveryDiscountPaise ?? 0)),
     couponCode: o.couponCode ?? undefined,
     deliveryCharge: paiseToRupees(Number(o.deliveryPaise ?? 0)),
     total: paiseToRupees(Number(o.totalPaise ?? 0)),

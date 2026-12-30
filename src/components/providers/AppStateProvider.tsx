@@ -51,10 +51,14 @@ const DEFAULT_PUBLIC_SETTINGS: ShopSettings = {
   gstin: "27AABCA8942K1Z5",
   invoiceFooter:
     "Thank you for choosing AMiN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",
-  deliveryCharge: 99,
+  deliveryCharge: 0,
   freeDeliveryAbove: 0,
   lowStockDefault: 8,
   helperCanDiscount: false,
+  shipprimeLiveRatesEnabled: false,
+  discoveryRewardEnabled: true,
+  discoveryRewardType: "FLAT",
+  discoveryRewardValue: 499,
 };
 
 const CART_STORAGE_KEY = "amin_store_cart";
@@ -89,6 +93,8 @@ interface AppStateContextValue {
     code: string
   ) => Promise<{ ok: boolean; message: string }>;
   clearCoupon: () => void;
+  discoveryRewardEligible: boolean;
+  discoveryRewardAmount: number;
   wishlistIds: string[];
   toggleWishlist: (productId: string) => void;
 
@@ -133,6 +139,7 @@ interface AppStateContextValue {
   }>;
 
   refreshOrderTracking: (orderId: string, force?: boolean) => Promise<OnlineOrder | null>;
+  refreshCustomerSession: () => Promise<void>;
   refreshStore: (force?: boolean) => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
@@ -309,6 +316,57 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [cart]
   );
 
+  const discoveryRewardEligible = Boolean(
+    settings.discoveryRewardEnabled !== false &&
+      Number(settings.discoveryRewardValue ?? 499) > 0 &&
+      activeCustomer?.discoveryRewardUnlocked &&
+      !activeCustomer?.discoveryRewardRedeemed
+  );
+
+  const discoveryRewardAmount = useMemo(() => {
+    if (!discoveryRewardEligible || cart.length === 0) return 0;
+    const discoveryProductIds = new Set(
+      products
+        .filter(
+          (p) =>
+            p.isDiscoverySet ||
+            p.slug.toLowerCase().startsWith("discovery-set") ||
+            p.name.trim().toLowerCase() === "discovery set"
+        )
+        .map((p) => p.id)
+    );
+    const eligibleSubtotal = cart.reduce((sum, item) => {
+      const isDiscSet =
+        discoveryProductIds.has(item.productId) ||
+        item.slug.toLowerCase().startsWith("discovery-set") ||
+        item.productName.trim().toLowerCase() === "discovery set";
+      return isDiscSet ? sum : sum + item.price * item.qty;
+    }, 0);
+    if (eligibleSubtotal <= 0) return 0;
+
+    const couponDiscount =
+      appliedCoupon && cartSubtotal >= Number(appliedCoupon.minOrder ?? 0)
+        ? appliedCoupon.type === "PERCENT"
+          ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
+          : Math.min(cartSubtotal, appliedCoupon.value)
+        : 0;
+    const remainingTotal = Math.max(0, cartSubtotal - couponDiscount);
+    const val = Math.max(0, Number(settings.discoveryRewardValue ?? 499));
+    const rawReward =
+      settings.discoveryRewardType === "PERCENT"
+        ? Math.round((eligibleSubtotal * Math.min(100, val)) / 100)
+        : val;
+    return Math.min(rawReward, eligibleSubtotal, remainingTotal);
+  }, [
+    discoveryRewardEligible,
+    cart,
+    products,
+    appliedCoupon,
+    cartSubtotal,
+    settings.discoveryRewardType,
+    settings.discoveryRewardValue,
+  ]);
+
   const addToCart = (
     product: Product,
     variantId: string,
@@ -326,7 +384,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (existing) {
         const nextQty = Math.min(variant.stock, existing.qty + qty);
         if (nextQty === existing.qty) {
-          showToast(`Maximum available stock (${variant.stock}) reached.`);
+          showToast("Maximum available quantity for this item reached.");
           return prev;
         }
         return prev.map((i) =>
@@ -581,6 +639,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         return exists ? prev : [res.order!, ...prev];
       });
       clearCart();
+      void loadCustomerSession();
       void refreshStore(true);
     } else {
       void loadCustomerSession();
@@ -651,6 +710,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         appliedCoupon,
         applyCouponCode,
         clearCoupon,
+        discoveryRewardEligible,
+        discoveryRewardAmount,
         wishlistIds,
         toggleWishlist,
         activeCustomer,
@@ -664,6 +725,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         verifyCashfreeOrder,
         reportCashfreeIncomplete,
         refreshOrderTracking,
+        refreshCustomerSession: loadCustomerSession,
         refreshStore,
         toastMessage,
         showToast,
