@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     if (awb) {
       const { data } = await sb
         .from("Order")
-        .select("*, customer:Customer(name, phone)")
+        .select("*, customer:Customer!Order_customerId_fkey(name, phone)")
         .eq("awbCode", awb)
         .maybeSingle();
       order = (data as Record<string, unknown> | null) ?? null;
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
     if (!order && clientRef) {
       const { data } = await sb
         .from("Order")
-        .select("*, customer:Customer(name, phone)")
+        .select("*, customer:Customer!Order_customerId_fkey(name, phone)")
         .eq("orderNo", clientRef)
         .maybeSingle();
       order = (data as Record<string, unknown> | null) ?? null;
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     if (!order && shipprimeOrderIdRaw && /^\d+$/.test(shipprimeOrderIdRaw)) {
       const { data } = await sb
         .from("Order")
-        .select("*, customer:Customer(name, phone)")
+        .select("*, customer:Customer!Order_customerId_fkey(name, phone)")
         .eq("shipprimeOrderId", Number(shipprimeOrderIdRaw))
         .maybeSingle();
       order = (data as Record<string, unknown> | null) ?? null;

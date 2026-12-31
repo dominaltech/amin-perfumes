@@ -184,7 +184,7 @@ export async function completeCashfreePaidOrder(params: {
     const { data: existingOrder } = await sb
       .from("Order")
       .select(
-        "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
+        "*, customer:Customer!Order_customerId_fkey(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
       )
       .eq("id", session.orderId)
       .single();
@@ -326,7 +326,7 @@ export async function completeCashfreePaidOrder(params: {
   const { data: orderRow } = await sb
     .from("Order")
     .select(
-      "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
+      "*, customer:Customer!Order_customerId_fkey(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
     )
     .eq("id", effectiveOrderId)
     .single();

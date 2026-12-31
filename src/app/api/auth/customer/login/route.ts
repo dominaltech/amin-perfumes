@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { issueCustomerTokens } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import { recordWebsiteCustomerActivity } from "@/lib/server/websiteCustomer";
 
 const GENERIC_ERROR = "Invalid mobile number or Date of Birth. Please try again.";
 
@@ -23,30 +24,45 @@ export async function POST(req: NextRequest) {
     }
 
     const sb = getSupabaseAdmin();
-    const { data: customer } = await sb
+    let { data: customer } = await sb
       .from("Customer")
       .select("*, addresses:Address(*)")
       .eq("phone", cleanPhone)
       .maybeSingle();
 
+    // Fallback: if account was stored in WebsiteCustomer first, ensure Customer row exists
     if (!customer || !customer.dobHash) {
-      return NextResponse.json({ message: GENERIC_ERROR }, { status: 401 });
+      const { data: webAcct } = await sb
+        .from("WebsiteCustomer")
+        .select("*")
+        .eq("phone", cleanPhone)
+        .maybeSingle();
+      if (webAcct && webAcct.dobCode === cleanPassword) {
+        if (customer) {
+          const { data: synced } = await sb
+            .from("Customer")
+            .update({ dobHash: cleanPassword, updatedAt: new Date().toISOString() })
+            .eq("id", customer.id)
+            .select("*, addresses:Address(*)")
+            .single();
+          customer = synced;
+        } else {
+          const { data: created } = await sb
+            .from("Customer")
+            .insert({
+              name: String(webAcct.name || "Customer").trim(),
+              phone: cleanPhone,
+              dobHash: cleanPassword,
+            })
+            .select("*, addresses:Address(*)")
+            .single();
+          customer = created;
+        }
+      }
     }
 
-    if (
-      customer.lockedUntil &&
-      new Date(customer.lockedUntil).getTime() > Date.now()
-    ) {
-      const minsLeft = Math.max(
-        1,
-        Math.ceil((new Date(customer.lockedUntil).getTime() - Date.now()) / 60000)
-      );
-      return NextResponse.json(
-        {
-          message: `Account temporarily locked after 5 wrong attempts. Try again in ${minsLeft} minute(s).`,
-        },
-        { status: 423 }
-      );
+    if (!customer || !customer.dobHash) {
+      return NextResponse.json({ message: GENERIC_ERROR }, { status: 401 });
     }
 
     const stored = String(customer.dobHash || "");
@@ -54,6 +70,7 @@ export async function POST(req: NextRequest) {
     let match = isBcrypt
       ? await bcrypt.compare(cleanPassword, stored)
       : cleanPassword === stored;
+
     if (!match && dob) {
       const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob.trim());
       if (isoMatch) {
@@ -63,18 +80,8 @@ export async function POST(req: NextRequest) {
           : slashDob === stored;
       }
     }
+
     if (!match) {
-      const nextAttempts = Number(customer.failedAttempts ?? 0) + 1;
-      const shouldLock = nextAttempts >= 5;
-      await sb
-        .from("Customer")
-        .update({
-          failedAttempts: nextAttempts,
-          lockedUntil: shouldLock
-            ? new Date(Date.now() + 15 * 60 * 1000).toISOString()
-            : null,
-        })
-        .eq("id", customer.id);
       return NextResponse.json({ message: GENERIC_ERROR }, { status: 401 });
     }
 
@@ -84,8 +91,18 @@ export async function POST(req: NextRequest) {
         failedAttempts: 0,
         lockedUntil: null,
         ...(isBcrypt ? { dobHash: cleanPassword } : {}),
+        updatedAt: new Date().toISOString(),
       })
       .eq("id", customer.id);
+
+    await recordWebsiteCustomerActivity(sb, {
+      customerId: customer.id,
+      name: String(customer.name || "Customer"),
+      phone: cleanPhone,
+      dobCode: cleanPassword,
+      dob,
+      action: "LOGIN",
+    });
 
     const tokens = issueCustomerTokens(customer.id);
     return NextResponse.json({
@@ -94,8 +111,15 @@ export async function POST(req: NextRequest) {
         id: customer.id,
         name: customer.name,
         phone: customer.phone,
+        dobSet: true,
+        joinedAt: customer.createdAt,
         role: "CUSTOMER",
         addresses: customer.addresses ?? [],
+        onlineOrdersCount: 0,
+        offlineBillsCount: 0,
+        totalSpend: 0,
+        discoveryRewardUnlocked: Boolean(customer.discoveryRewardUnlocked),
+        discoveryRewardRedeemed: Boolean(customer.discoveryRewardRedeemed),
       },
     });
   } catch (err) {

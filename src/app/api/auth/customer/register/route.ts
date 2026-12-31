@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { issueCustomerTokens } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
+import { recordWebsiteCustomerActivity } from "@/lib/server/websiteCustomer";
 
 export async function POST(req: NextRequest) {
   try {
-    const { name, phone, password } = (await req.json()) as {
+    const { name, phone, password, dob } = (await req.json()) as {
       name?: string;
       phone?: string;
       password?: string;
+      dob?: string;
     };
     const cleanPhone = (phone ?? "").replace(/\D/g, "").slice(-10);
     const cleanPassword = (password ?? "").trim();
@@ -50,6 +52,8 @@ export async function POST(req: NextRequest) {
           .update({
             name: name.trim(),
             dobHash: passwordHash,
+            failedAttempts: 0,
+            lockedUntil: null,
             updatedAt: new Date().toISOString(),
           })
           .eq("id", existing.id)
@@ -57,7 +61,13 @@ export async function POST(req: NextRequest) {
           .single()
       : await sb
           .from("Customer")
-          .insert({ name: name.trim(), phone: cleanPhone, dobHash: passwordHash })
+          .insert({
+            name: name.trim(),
+            phone: cleanPhone,
+            dobHash: passwordHash,
+            failedAttempts: 0,
+            lockedUntil: null,
+          })
           .select("*, addresses:Address(*)")
           .single();
 
@@ -68,6 +78,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    await recordWebsiteCustomerActivity(sb, {
+      customerId: saved.id,
+      name: saved.name,
+      phone: cleanPhone,
+      dobCode: cleanPassword,
+      dob,
+      action: "REGISTER",
+    });
+
     const tokens = issueCustomerTokens(saved.id);
     return NextResponse.json({
       ...tokens,
@@ -75,8 +94,15 @@ export async function POST(req: NextRequest) {
         id: saved.id,
         name: saved.name,
         phone: saved.phone,
+        dobSet: true,
+        joinedAt: saved.createdAt,
         role: "CUSTOMER",
         addresses: saved.addresses ?? [],
+        onlineOrdersCount: 0,
+        offlineBillsCount: 0,
+        totalSpend: 0,
+        discoveryRewardUnlocked: Boolean(saved.discoveryRewardUnlocked),
+        discoveryRewardRedeemed: Boolean(saved.discoveryRewardRedeemed),
       },
     });
   } catch (err) {

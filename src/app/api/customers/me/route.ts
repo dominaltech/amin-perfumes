@@ -16,12 +16,19 @@ export async function GET(req: NextRequest) {
     const { data: c, error } = await sb
       .from("Customer")
       .select(
-        "*, addresses:Address(*), orders:Order(totalPaise, orderStatus), bills:Bill(totalPaise, isCancelled)"
+        "*, addresses:Address(*), orders:Order!Order_customerId_fkey(totalPaise, orderStatus), bills:Bill(totalPaise, isCancelled)"
       )
       .eq("id", customerId)
       .maybeSingle();
 
-    if (error || !c) {
+    if (error) {
+      return NextResponse.json(
+        { message: error.message || "Failed to load customer profile" },
+        { status: 500 }
+      );
+    }
+
+    if (!c) {
       return NextResponse.json({ message: "Customer not found" }, { status: 404 });
     }
 

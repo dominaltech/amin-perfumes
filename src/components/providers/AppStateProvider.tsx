@@ -108,7 +108,8 @@ interface AppStateContextValue {
   registerCustomerQuick: (
     name: string,
     phone: string,
-    password: string
+    password: string,
+    dob?: string
   ) => Promise<Customer>;
   updateCustomerName: (name: string) => Promise<void>;
   logoutCustomer: () => void;
@@ -496,6 +497,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const res = await storeFetch<{
         accessToken: string;
         refreshToken: string;
+        user: Customer;
       }>(
         "/auth/customer/login",
         {
@@ -509,10 +511,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         false
       );
       saveStoreTokens(res.accessToken, res.refreshToken);
-      const sessionOk = await loadCustomerSession(true);
-      if (!sessionOk) {
-        throw new Error("Could not load account profile after sign in.");
-      }
+      setActiveCustomer(res.user);
+      setAuthLoading(false);
+      await loadCustomerSession(false);
       showToast("Signed in successfully.");
       return { ok: true };
     } catch (err) {
@@ -526,7 +527,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const registerCustomerQuick = async (
     name: string,
     phone: string,
-    password: string
+    password: string,
+    dob?: string
   ): Promise<Customer> => {
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
     const res = await storeFetch<{
@@ -541,17 +543,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           name: name.trim(),
           phone: cleanPhone,
           password: password.trim(),
+          ...(dob ? { dob } : {}),
         }),
       },
       false
     );
     saveStoreTokens(res.accessToken, res.refreshToken);
-    try {
-      await loadCustomerSession(true);
-    } catch {
-      setActiveCustomer(res.user);
-    }
-    showToast("Account created successfully!");
+    setActiveCustomer(res.user);
+    setAuthLoading(false);
+    void loadCustomerSession(false);
+    showToast("Account created & signed in!");
     return res.user;
   };
 

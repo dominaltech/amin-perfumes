@@ -1,15 +1,20 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Lock, UserPlus, X } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 
 export function AccountRequiredModal() {
   const router = useRouter();
+  const pathname = usePathname();
   const { accountPromptOpen, setAccountPromptOpen } = useAppState();
 
   if (!accountPromptOpen) return null;
+
+  const returnTarget =
+    pathname && pathname.startsWith("/products/") ? pathname : "/checkout";
+  const encodedNext = encodeURIComponent(returnTarget);
 
   return (
     <div
@@ -39,11 +44,11 @@ export function AccountRequiredModal() {
           Account Required
         </p>
         <h2 className="mt-1.5 font-serif text-2xl font-semibold text-[#141414]">
-          Create Account First
+          Sign In or Create Account
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-neutral-600">
-          Please create your AMiN Perfumes account with your mobile number and
-          Date of Birth before placing your order.
+          Please sign in or create your AMiN Perfumes account with your mobile
+          number and Date of Birth before placing your order.
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5">
@@ -51,25 +56,24 @@ export function AccountRequiredModal() {
             type="button"
             onClick={() => {
               setAccountPromptOpen(false);
-              router.push("/login?mode=register&next=/checkout");
+              router.push(`/login?next=${encodedNext}`);
             }}
             className="btn-ajmal-dark w-full py-3.5"
           >
-            <UserPlus className="h-4 w-4" /> Create Account
+            <Lock className="h-4 w-4" /> Sign In to Account
           </button>
           <button
             type="button"
             onClick={() => {
               setAccountPromptOpen(false);
-              router.push("/login?next=/checkout");
+              router.push(`/login?mode=register&next=${encodedNext}`);
             }}
             className="btn-ajmal-outline w-full py-3"
           >
-            <Lock className="h-3.5 w-3.5" /> Already have an account? Sign In
+            <UserPlus className="h-3.5 w-3.5" /> New here? Create Account
           </button>
         </div>
       </div>
     </div>
   );
 }
-

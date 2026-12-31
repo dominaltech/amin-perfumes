@@ -25,7 +25,7 @@ export async function GET(
     const { data: order, error } = await sb
       .from("Order")
       .select(
-        "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
+        "*, customer:Customer!Order_customerId_fkey(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
       )
       .eq("id", id)
       .eq("customerId", customerId)

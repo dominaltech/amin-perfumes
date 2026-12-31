@@ -452,7 +452,13 @@ export function StoreHeader() {
               </button>
 
               <Link
-                href={activeCustomer ? "/profile" : "/login"}
+                href={
+                  activeCustomer
+                    ? "/profile"
+                    : pathname?.startsWith("/products/")
+                    ? `/login?next=${encodeURIComponent(pathname)}`
+                    : "/login"
+                }
                 aria-label="Customer account"
                 className={`inline-flex items-center gap-1.5 p-1.5 sm:p-2 transition-colors ${transparentMode
                     ? "text-white hover:text-[#EFE9E3]"
@@ -585,7 +591,13 @@ export function StoreHeader() {
 
               <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[#E6DDD5] pt-4">
                 <Link
-                  href={activeCustomer ? "/profile" : "/login"}
+                  href={
+                    activeCustomer
+                      ? "/profile"
+                      : pathname?.startsWith("/products/")
+                      ? `/login?next=${encodeURIComponent(pathname)}`
+                      : "/login"
+                  }
                   onClick={() => setMenuOpen(false)}
                   className="btn-ajmal-outline py-2.5 text-[10.5px]"
                 >

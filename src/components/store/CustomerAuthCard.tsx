@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   Lock,
   Phone,
-  ShieldAlert,
   Sparkles,
   User,
   UserPlus,
@@ -67,13 +66,14 @@ export function CustomerAuthCard({
       ? "LOGIN"
       : defaultMode;
   const targetUrl =
-    nextParam && nextParam.startsWith("/") ? nextParam : redirectTo;
+    nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+      ? nextParam
+      : redirectTo;
 
   const [mode, setMode] = useState<"LOGIN" | "REGISTER">(initialMode);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState(activeCustomer?.phone ?? "");
   const [dob, setDob] = useState("");
-  const [attempts, setAttempts] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -82,7 +82,6 @@ export function CustomerAuthCard({
     else if (urlMode === "login") setMode("LOGIN");
   }, [urlMode]);
 
-  const locked = mode === "LOGIN" && attempts >= 5;
   const dobParts = dob ? dob.split("-") : ["", "", ""];
   const birthYear = dobParts[0] || "";
   const birthMonth = dobParts[1] || "";
@@ -90,7 +89,6 @@ export function CustomerAuthCard({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (locked) return;
     setErrorMsg(null);
 
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
@@ -112,21 +110,20 @@ export function CustomerAuthCard({
           setErrorMsg("Please enter your full name.");
           return;
         }
-        await registerCustomerQuick(cleanName, cleanPhone, dobPassword);
-        router.push(targetUrl);
+        await registerCustomerQuick(cleanName, cleanPhone, dobPassword, dob);
+        router.replace(targetUrl);
         return;
       }
 
       const res = await loginCustomer(cleanPhone, dobPassword, dob);
       if (!res.ok) {
-        setAttempts((a) => a + 1);
         setErrorMsg(
           res.error ||
             "Invalid mobile number or Date of Birth. Please try again."
         );
         return;
       }
-      router.push(targetUrl);
+      router.replace(targetUrl);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Could not complete request"
@@ -184,22 +181,9 @@ export function CustomerAuthCard({
         </button>
       </div>
 
-      {locked && (
-        <div className="mt-5 flex items-start gap-2.5 border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
-          <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
-          <span>
-            Temporarily locked for 15 minutes after 5 unsuccessful attempts.
-            Please try again shortly.
-          </span>
-        </div>
-      )}
-
-      {errorMsg && !locked && (
+      {errorMsg && (
         <div className="mt-5 border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
           {errorMsg}
-          {mode === "LOGIN" && attempts > 0 && !errorMsg.toLowerCase().includes("locked")
-            ? ` (${attempts}/5 attempts)`
-            : ""}
         </div>
       )}
 
@@ -315,7 +299,7 @@ export function CustomerAuthCard({
 
         <button
           type="submit"
-          disabled={locked || submitting}
+          disabled={submitting}
           className="btn-ajmal-dark w-full py-4 disabled:bg-neutral-300 disabled:border-neutral-300"
         >
           {mode === "REGISTER" ? (

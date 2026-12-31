@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
       sb
         .from("Order")
         .select(
-          "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(productId, product:Product(id, brand, images)))"
+          "*, customer:Customer!Order_customerId_fkey(name, phone), items:OrderItem(*, variant:Variant(productId, product:Product(id, brand, images)))"
         )
         .eq("customerId", customerId)
         .order("createdAt", { ascending: false }),

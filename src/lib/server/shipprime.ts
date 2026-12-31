@@ -528,7 +528,7 @@ export async function createShipprimeOrderForOrder(
   const sb = getSupabaseAdmin();
   const { data: order, error } = await sb
     .from("Order")
-    .select("*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(*))")
+    .select("*, customer:Customer!Order_customerId_fkey(name, phone), items:OrderItem(*, variant:Variant(*))")
     .eq("id", orderId)
     .single();
 
