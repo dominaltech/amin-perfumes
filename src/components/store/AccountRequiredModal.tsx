@@ -42,8 +42,8 @@ export function AccountRequiredModal() {
           Create Account First
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-neutral-600">
-          Please create your AMiN Perfumes account with your mobile number and a
-          6-digit password before placing your order.
+          Please create your AMiN Perfumes account with your mobile number and
+          Date of Birth before placing your order.
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5">

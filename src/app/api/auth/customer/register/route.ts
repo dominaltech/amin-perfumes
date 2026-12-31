@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           message:
-            "Full name, 10-digit mobile number, and a 6-digit numeric password are required",
+            "Full name, 10-digit mobile number, and Date of Birth are required",
         },
         { status: 400 }
       );

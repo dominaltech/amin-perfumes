@@ -3,20 +3,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { issueCustomerTokens } from "@/lib/server/auth";
 import { getSupabaseAdmin } from "@/lib/server/supabase";
 
-const GENERIC_ERROR = "Invalid mobile number or 6-digit password. Please try again.";
+const GENERIC_ERROR = "Invalid mobile number or Date of Birth. Please try again.";
 
 export async function POST(req: NextRequest) {
   try {
-    const { phone, password } = (await req.json()) as {
+    const { phone, password, dob } = (await req.json()) as {
       phone?: string;
       password?: string;
+      dob?: string;
     };
     const cleanPhone = (phone ?? "").replace(/\D/g, "").slice(-10);
     const cleanPassword = (password ?? "").trim();
 
     if (!/^[6-9]\d{9}$/.test(cleanPhone) || !/^\d{6}$/.test(cleanPassword)) {
       return NextResponse.json(
-        { message: "Valid 10-digit mobile number and 6-digit password required" },
+        { message: "Valid 10-digit mobile number and Date of Birth required" },
         { status: 400 }
       );
     }
@@ -50,9 +51,18 @@ export async function POST(req: NextRequest) {
 
     const stored = String(customer.dobHash || "");
     const isBcrypt = /^\$2[aby]\$\d+\$/.test(stored);
-    const match = isBcrypt
+    let match = isBcrypt
       ? await bcrypt.compare(cleanPassword, stored)
       : cleanPassword === stored;
+    if (!match && dob) {
+      const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob.trim());
+      if (isoMatch) {
+        const slashDob = `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+        match = isBcrypt
+          ? await bcrypt.compare(slashDob, stored)
+          : slashDob === stored;
+      }
+    }
     if (!match) {
       const nextAttempts = Number(customer.failedAttempts ?? 0) + 1;
       const shouldLock = nextAttempts >= 5;

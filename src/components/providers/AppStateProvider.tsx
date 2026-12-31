@@ -102,7 +102,8 @@ interface AppStateContextValue {
   authLoading: boolean;
   loginCustomer: (
     phone: string,
-    password: string
+    password: string,
+    dob?: string
   ) => Promise<{ ok: boolean; error?: string }>;
   registerCustomerQuick: (
     name: string,
@@ -489,7 +490,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const loginCustomer = async (phone: string, password: string) => {
+  const loginCustomer = async (phone: string, password: string, dob?: string) => {
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
     try {
       const res = await storeFetch<{
@@ -502,6 +503,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({
             phone: cleanPhone,
             password: password.trim(),
+            ...(dob ? { dob } : {}),
           }),
         },
         false

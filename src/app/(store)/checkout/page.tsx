@@ -728,7 +728,7 @@ export default function CheckoutPage() {
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-neutral-600">
             For order tracking &amp; delivery security, please create your account
-            with your 10-digit mobile number and a 6-digit password before
+            with your 10-digit mobile number and Date of Birth before
             completing checkout.
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">

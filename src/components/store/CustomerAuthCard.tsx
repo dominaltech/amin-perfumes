@@ -3,8 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  Eye,
-  EyeOff,
   Lock,
   Phone,
   ShieldAlert,
@@ -14,6 +12,39 @@ import {
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { normalizeIndianPhoneInput } from "@/lib/format";
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function toDobPassword(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!m) return "";
+  const yyyy = Number(m[1]);
+  const mm = Number(m[2]);
+  const dd = Number(m[3]);
+  const d = new Date(yyyy, mm - 1, dd);
+  if (
+    d.getFullYear() !== yyyy ||
+    d.getMonth() !== mm - 1 ||
+    d.getDate() !== dd ||
+    d > new Date()
+  ) {
+    return "";
+  }
+  return `${m[3]}${m[2]}${m[1].slice(-2)}`;
+}
 
 export function CustomerAuthCard({
   defaultMode = "LOGIN",
@@ -41,8 +72,7 @@ export function CustomerAuthCard({
   const [mode, setMode] = useState<"LOGIN" | "REGISTER">(initialMode);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState(activeCustomer?.phone ?? "");
-  const [password, setPassword] = useState("");
-  const [showPass, setShowPass] = useState(false);
+  const [dob, setDob] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -53,6 +83,10 @@ export function CustomerAuthCard({
   }, [urlMode]);
 
   const locked = mode === "LOGIN" && attempts >= 5;
+  const dobParts = dob ? dob.split("-") : ["", "", ""];
+  const birthYear = dobParts[0] || "";
+  const birthMonth = dobParts[1] || "";
+  const birthDay = dobParts[2] || "";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,9 +98,9 @@ export function CustomerAuthCard({
       setErrorMsg("Please enter a valid 10-digit Indian mobile number.");
       return;
     }
-    const cleanPass = password.replace(/\D/g, "");
-    if (!/^\d{6}$/.test(cleanPass)) {
-      setErrorMsg("Please enter your 6-digit numeric password (0-9).");
+    const dobPassword = toDobPassword(dob);
+    if (!/^\d{6}$/.test(dobPassword)) {
+      setErrorMsg("Please select a valid Date of Birth (Day, Month, and Year).");
       return;
     }
 
@@ -78,17 +112,17 @@ export function CustomerAuthCard({
           setErrorMsg("Please enter your full name.");
           return;
         }
-        await registerCustomerQuick(cleanName, cleanPhone, cleanPass);
+        await registerCustomerQuick(cleanName, cleanPhone, dobPassword);
         router.push(targetUrl);
         return;
       }
 
-      const res = await loginCustomer(cleanPhone, cleanPass);
+      const res = await loginCustomer(cleanPhone, dobPassword, dob);
       if (!res.ok) {
         setAttempts((a) => a + 1);
         setErrorMsg(
           res.error ||
-            "Invalid mobile number or 6-digit password. Please try again."
+            "Invalid mobile number or Date of Birth. Please try again."
         );
         return;
       }
@@ -114,8 +148,8 @@ export function CustomerAuthCard({
             : "Create Your Account"}
         </h1>
         <p className="mt-2 text-xs leading-relaxed text-neutral-500">
-          Your 10-digit mobile number is your Unique ID. Set a 6-digit numeric
-          password to access orders, saved addresses &amp; checkout.
+          Your 10-digit mobile number is your Unique ID. Use your Date of Birth
+          to access orders, saved addresses &amp; checkout.
         </p>
       </div>
 
@@ -213,38 +247,69 @@ export function CustomerAuthCard({
 
         <div>
           <label className="block text-[11px] font-semibold uppercase tracking-wider text-neutral-600">
-            6-Digit Password *
+            Date of Birth *
           </label>
-          <div className="relative mt-1.5">
-            <Lock className="absolute left-3.5 top-3 h-4 w-4 text-[#B88933]" />
-            <input
-              type={showPass ? "text" : "password"}
-              inputMode="numeric"
-              autoComplete={mode === "LOGIN" ? "current-password" : "new-password"}
+          <div className="mt-1.5 grid grid-cols-3 gap-2">
+            <select
               required
-              maxLength={6}
-              value={password}
+              aria-label="Birth Day"
+              value={birthDay}
               onChange={(e) =>
-                setPassword(e.target.value.replace(/\D/g, "").slice(0, 6))
+                setDob(`${birthYear}-${birthMonth}-${e.target.value}`)
               }
-              placeholder="6 digits (e.g. 123456)"
-              className="w-full border border-[#E8E2D7] py-2.5 pl-10 pr-10 text-sm tracking-widest outline-none focus:border-[#B88933]"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPass((v) => !v)}
-              aria-label={showPass ? "Hide password" : "Show password"}
-              className="absolute right-3 top-2.5 p-0.5 text-neutral-400 hover:text-[#141414]"
+              className="w-full border border-[#E8E2D7] bg-white px-2.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
             >
-              {showPass ? (
-                <EyeOff className="h-4 w-4" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
-            </button>
+              <option value="">Day</option>
+              {Array.from({ length: 31 }, (_, i) => {
+                const d = String(i + 1).padStart(2, "0");
+                return (
+                  <option key={d} value={d}>
+                    {i + 1}
+                  </option>
+                );
+              })}
+            </select>
+            <select
+              required
+              aria-label="Birth Month"
+              value={birthMonth}
+              onChange={(e) =>
+                setDob(`${birthYear}-${e.target.value}-${birthDay}`)
+              }
+              className="w-full border border-[#E8E2D7] bg-white px-2.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
+            >
+              <option value="">Month</option>
+              {MONTHS.map((m, idx) => {
+                const val = String(idx + 1).padStart(2, "0");
+                return (
+                  <option key={val} value={val}>
+                    {m}
+                  </option>
+                );
+              })}
+            </select>
+            <select
+              required
+              aria-label="Birth Year"
+              value={birthYear}
+              onChange={(e) =>
+                setDob(`${e.target.value}-${birthMonth}-${birthDay}`)
+              }
+              className="w-full border border-[#E8E2D7] bg-white px-2.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
+            >
+              <option value="">Year</option>
+              {Array.from({ length: 90 }, (_, i) => {
+                const y = String(new Date().getFullYear() - i);
+                return (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                );
+              })}
+            </select>
           </div>
           <p className="mt-1 text-[11px] text-neutral-500">
-            Use your 6-digit numeric password (numbers 0–9 only).
+            Select your Day, Month, and Year directly.
           </p>
         </div>
 
