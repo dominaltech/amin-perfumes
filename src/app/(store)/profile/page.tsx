@@ -8,7 +8,7 @@ import { CustomerAuthCard } from "@/components/store/CustomerAuthCard";
 import { formatINR, formatShortDate } from "@/lib/format";
 
 export default function ProfilePage() {
-  const { activeCustomer, showToast } = useAppState();
+  const { activeCustomer, updateCustomerName, showToast } = useAppState();
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [savedDisplayName, setSavedDisplayName] = useState<string | null>(null);
@@ -76,10 +76,11 @@ export default function ProfilePage() {
                       />
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           const trimmed = draftName.trim();
                           if (!trimmed) return;
                           try {
+                            await updateCustomerName(trimmed);
                             const key = `amin_last_checkout_${activeCustomer.phone}`;
                             const prev = JSON.parse(
                               window.localStorage.getItem(key) || "{}"
@@ -88,12 +89,15 @@ export default function ProfilePage() {
                               key,
                               JSON.stringify({ ...prev, name: trimmed })
                             );
-                          } catch {
-                            // ignore
+                            setSavedDisplayName(trimmed);
+                            setEditing(false);
+                          } catch (err) {
+                            showToast(
+                              err instanceof Error
+                                ? err.message
+                                : "Could not save profile name"
+                            );
                           }
-                          setSavedDisplayName(trimmed);
-                          setEditing(false);
-                          showToast("Profile updated!");
                         }}
                         className="inline-flex items-center gap-1 bg-[#141414] px-3 py-2 text-xs font-semibold uppercase text-[#D6B166]"
                       >

@@ -211,15 +211,31 @@ export async function completeCashfreePaidOrder(params: {
     }
   );
 
-  if (rpcErr || !orderId) {
-    throw new Error(rpcErr?.message || "Failed to finalize paid order");
+  let effectiveOrderId = orderId ? String(orderId) : "";
+  if (rpcErr || !effectiveOrderId) {
+    const isDup =
+      rpcErr?.code === "23505" ||
+      String(rpcErr?.message ?? "").toLowerCase().includes("duplicate key");
+    if (isDup) {
+      const { data: raceOrd } = await sb
+        .from("Order")
+        .select("id")
+        .eq("razorpayOrderId", params.cashfreeOrderId)
+        .maybeSingle();
+      if (raceOrd?.id) {
+        effectiveOrderId = String(raceOrd.id);
+      }
+    }
+    if (!effectiveOrderId) {
+      throw new Error(rpcErr?.message || "Failed to finalize paid order");
+    }
   }
 
   await sb
     .from("PaymentSession")
     .update({
       status: "PAID",
-      orderId: String(orderId),
+      orderId: effectiveOrderId,
       cfPaymentId: params.cfPaymentId || session.cfPaymentId,
       updatedAt: new Date().toISOString(),
     })
@@ -245,7 +261,7 @@ export async function completeCashfreePaidOrder(params: {
     }
     await syncCustomerDiscoveryRewardOnOrder({
       customerId: String(session.customerId),
-      orderId: String(orderId),
+      orderId: effectiveOrderId,
       purchasedHasDiscoverySet,
       redeemedDiscoveryDiscountPaise: Number(session.discoveryDiscountPaise ?? 0),
     });
@@ -284,13 +300,13 @@ export async function completeCashfreePaidOrder(params: {
         packageBreadthCm: shippingQuote.parcel?.breadthCm ?? null,
         packageHeightCm: shippingQuote.parcel?.heightCm ?? null,
       })
-      .eq("id", String(orderId));
+      .eq("id", effectiveOrderId);
   }
 
   const spCfg = await getShipprimeRuntimeConfig();
   if (spCfg.autoCreateOrder && spCfg.configured) {
     try {
-      await createShipprimeOrderForOrder(String(orderId));
+      await createShipprimeOrderForOrder(effectiveOrderId);
     } catch (spErr) {
       const spMsg =
         spErr instanceof Error ? spErr.message : "ShipPrime auto-sync failed";
@@ -299,7 +315,7 @@ export async function completeCashfreePaidOrder(params: {
         title: `ShipPrime Auto-Sync Failed — ${session.customerName}`,
         body: `Order paid (₹${paiseToRupees(Number(session.totalPaise)).toLocaleString("en-IN")}), but ShipPrime order sync failed: ${spMsg}. Open Orders to retry.`,
         url: "/orders",
-        orderId: String(orderId),
+        orderId: effectiveOrderId,
         customerName: session.customerName,
         customerPhone: session.customerPhone,
         amountPaise: Number(session.totalPaise),
@@ -312,7 +328,7 @@ export async function completeCashfreePaidOrder(params: {
     .select(
       "*, customer:Customer(name, phone), items:OrderItem(*, variant:Variant(product:Product(brand, images)))"
     )
-    .eq("id", orderId)
+    .eq("id", effectiveOrderId)
     .single();
 
   if (!session.notifiedPaidAt) {
@@ -332,7 +348,7 @@ export async function completeCashfreePaidOrder(params: {
       body: `${session.customerName} (+91 ${session.customerPhone}) • Address: ${fullAddress || "N/A"} • Items: ${itemsSummary}`,
       url: "/orders",
       cashfreeOrderId: params.cashfreeOrderId,
-      orderId: String(orderId),
+      orderId: effectiveOrderId,
       customerName: session.customerName,
       customerPhone: session.customerPhone,
       amountPaise: Number(session.totalPaise),

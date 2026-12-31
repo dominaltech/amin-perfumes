@@ -8,6 +8,7 @@ import { useAppState } from "@/components/providers/AppStateProvider";
 export function StoreFooter() {
   const { settings, showToast } = useAppState();
   const [email, setEmail] = useState("");
+  const [subscribing, setSubscribing] = useState(false);
   const boutiqueEmail =
     !settings.email ||
     ["concierge@aminperfumes.in", "aminperfumesin@gmail.com"].includes(
@@ -16,11 +17,28 @@ export function StoreFooter() {
       ? "support@aminperfumes.in"
       : settings.email;
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    showToast("Subscribed to AMiN Perfumes updates");
-    setEmail("");
+    const clean = email.trim().toLowerCase();
+    if (!clean) return;
+    setSubscribing(true);
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: clean }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(body.message || "Could not subscribe");
+      }
+      showToast("Subscribed to AMiN Perfumes updates");
+      setEmail("");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Subscription failed");
+    } finally {
+      setSubscribing(false);
+    }
   };
 
   return (
@@ -47,9 +65,10 @@ export function StoreFooter() {
               />
               <button
                 type="submit"
-                className="rounded-r-[3px] bg-[#654D3E] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-white hover:bg-[#4E3B2F] transition-colors"
+                disabled={subscribing}
+                className="rounded-r-[3px] bg-[#654D3E] px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-white hover:bg-[#4E3B2F] transition-colors disabled:opacity-60"
               >
-                Join
+                {subscribing ? "..." : "Join"}
               </button>
             </form>
           </div>
@@ -71,8 +90,8 @@ export function StoreFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/products?category=Men" className="hover:text-white">
-                  Men &amp; Women EDPs
+                <Link href="/products?category=Perfumes" className="hover:text-white">
+                  Perfumes
                 </Link>
               </li>
               <li>

@@ -14,8 +14,19 @@ export async function POST(req: NextRequest) {
       status?: "INCOMPLETE" | "FAILED";
     };
     const orderId = body.orderId?.trim();
-    if (!orderId) {
-      return NextResponse.json({ message: "orderId required" }, { status: 400 });
+    if (!orderId || !/^AMNCF_[A-Za-z0-9_]+$/.test(orderId)) {
+      return NextResponse.json({ message: "Valid orderId required" }, { status: 400 });
+    }
+
+    const sb = (await import("@/lib/server/supabase")).getSupabaseAdmin();
+    const { data: existingSess } = await sb
+      .from("PaymentSession")
+      .select("id, status, orderId")
+      .eq("cashfreeOrderId", orderId)
+      .maybeSingle();
+
+    if (!existingSess || existingSess.orderId || existingSess.status === "PAID") {
+      return NextResponse.json({ ok: true, status: existingSess?.status || "IGNORED" });
     }
 
     const cf = getCashfreeCredentials();

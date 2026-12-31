@@ -51,7 +51,7 @@ export function AccountRequiredModal() {
             type="button"
             onClick={() => {
               setAccountPromptOpen(false);
-              router.push("/profile?mode=register&next=/checkout");
+              router.push("/login?mode=register&next=/checkout");
             }}
             className="btn-ajmal-dark w-full py-3.5"
           >

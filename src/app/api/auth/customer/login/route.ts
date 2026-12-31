@@ -36,7 +36,16 @@ export async function POST(req: NextRequest) {
       customer.lockedUntil &&
       new Date(customer.lockedUntil).getTime() > Date.now()
     ) {
-      return NextResponse.json({ message: GENERIC_ERROR }, { status: 401 });
+      const minsLeft = Math.max(
+        1,
+        Math.ceil((new Date(customer.lockedUntil).getTime() - Date.now()) / 60000)
+      );
+      return NextResponse.json(
+        {
+          message: `Account temporarily locked after 5 wrong attempts. Try again in ${minsLeft} minute(s).`,
+        },
+        { status: 423 }
+      );
     }
 
     const stored = String(customer.dobHash || "");

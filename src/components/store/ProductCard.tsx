@@ -12,7 +12,7 @@ export function ProductCard({ product }: { product: Product }) {
   const router = useRouter();
   const { addToCart, wishlistIds, toggleWishlist } = useAppState();
   const [selectedVariantId, setSelectedVariantId] = useState(
-    product.variants[0]?.id ?? ""
+    (product.variants.find((v) => v.stock > 0) ?? product.variants[0])?.id ?? ""
   );
   const [justAdded, setJustAdded] = useState(false);
 

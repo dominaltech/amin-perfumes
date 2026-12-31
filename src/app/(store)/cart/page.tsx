@@ -30,10 +30,13 @@ export default function CartPage() {
     return Boolean(prod?.showFreeDelivery);
   });
 
-  const discount = appliedCoupon
-    ? appliedCoupon.type === "PERCENT"
-      ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
-      : Math.min(cartSubtotal, appliedCoupon.value)
+  const couponEligible =
+    Boolean(appliedCoupon) &&
+    cartSubtotal >= Number(appliedCoupon?.minOrder ?? 0);
+  const discount = couponEligible
+    ? appliedCoupon!.type === "PERCENT"
+      ? Math.round((cartSubtotal * appliedCoupon!.value) / 100)
+      : Math.min(cartSubtotal, appliedCoupon!.value)
     : 0;
   const total = Math.max(0, cartSubtotal - discount - discoveryRewardAmount);
 

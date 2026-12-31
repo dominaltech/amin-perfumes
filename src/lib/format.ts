@@ -30,3 +30,22 @@ export function formatShortDate(isoOrLabel: string): string {
     year: "numeric",
   }).format(date);
 }
+
+export function normalizeIndianPhoneInput(
+  raw: string,
+  prevValue = ""
+): string {
+  const trimmed = raw.trim();
+  const digits = trimmed.replace(/\D/g, "");
+  if (
+    trimmed.includes("+91") ||
+    trimmed.startsWith("0") ||
+    (digits.length >= 12 && digits.startsWith("91"))
+  ) {
+    return digits.slice(-10);
+  }
+  if (digits.length > 10 && prevValue.length === 10) {
+    return prevValue;
+  }
+  return digits.slice(0, 10);
+}

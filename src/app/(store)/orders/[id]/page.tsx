@@ -30,7 +30,7 @@ export default function OrderDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { orders, activeCustomer, refreshOrderTracking } = useAppState();
+  const { orders, activeCustomer, authLoading, refreshOrderTracking } = useAppState();
   const order = orders.find((o) => o.id === id);
   const [refreshingTrack, setRefreshingTrack] = useState(false);
   const [myReviews, setMyReviews] = useState<Record<string, ProductReview>>({});
@@ -91,6 +91,13 @@ export default function OrderDetailPage({
   };
 
   if (!order) {
+    if (authLoading) {
+      return (
+        <div className="py-20 text-center text-xs uppercase tracking-widest text-neutral-500">
+          Loading order details...
+        </div>
+      );
+    }
     return (
       <div className="py-20 text-center text-sm text-neutral-500">
         Order not found.

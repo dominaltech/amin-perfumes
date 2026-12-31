@@ -38,31 +38,28 @@ export function AccountTabs({
           </Link>
           <Link
             href="/orders"
-            className={`inline-flex items-center gap-1.5 border px-4 py-2 text-xs font-semibold uppercase tracking-wider ${
-              active === "orders"
+            className={`inline-flex items-center gap-1.5 border px-4 py-2 text-xs font-semibold uppercase tracking-wider ${active === "orders"
                 ? "border-[#141414] bg-[#141414] text-white"
                 : "border-[#E8E2D7] bg-white text-[#141414] hover:border-[#B88933]"
-            }`}
+              }`}
           >
             <Package className="h-3.5 w-3.5" /> My Orders
           </Link>
           <Link
             href="/profile"
-            className={`inline-flex items-center gap-1.5 border px-4 py-2 text-xs font-semibold uppercase tracking-wider ${
-              active === "profile"
+            className={`inline-flex items-center gap-1.5 border px-4 py-2 text-xs font-semibold uppercase tracking-wider ${active === "profile"
                 ? "border-[#141414] bg-[#141414] text-white"
                 : "border-[#E8E2D7] bg-white text-[#141414] hover:border-[#B88933]"
-            }`}
+              }`}
           >
             <User className="h-3.5 w-3.5" /> Profile
           </Link>
           <Link
             href="/addresses"
-            className={`inline-flex items-center gap-1.5 border px-4 py-2 text-xs font-semibold uppercase tracking-wider ${
-              active === "addresses"
+            className={`inline-flex items-center gap-1.5 border px-4 py-2 text-xs font-semibold uppercase tracking-wider ${active === "addresses"
                 ? "border-[#141414] bg-[#141414] text-white"
                 : "border-[#E8E2D7] bg-white text-[#141414] hover:border-[#B88933]"
-            }`}
+              }`}
           >
             <MapPin className="h-3.5 w-3.5" /> Addresses
           </Link>
@@ -76,7 +73,7 @@ export function AccountTabs({
             </button>
           ) : (
             <Link
-              href="/login"
+              href={`/login?next=/${active}`}
               className="bg-[#B88933] px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white"
             >
               Sign In

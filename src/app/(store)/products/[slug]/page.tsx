@@ -31,6 +31,7 @@ export default function ProductDetailPage({
   const { slug } = use(params);
   const router = useRouter();
   const {
+    loading,
     products,
     settings,
     addToCart,
@@ -41,12 +42,13 @@ export default function ProductDetailPage({
     discoveryRewardEligible,
   } = useAppState();
 
-  const product = products.find((p) => p.slug === slug) ?? products[0];
+  const product = products.find((p) => p.slug === slug) ?? null;
   const galleryImages = product?.images?.filter(Boolean) ?? [];
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedVariantId, setSelectedVariantId] = useState(
-    product?.variants[0]?.id ?? ""
+    (product?.variants.find((v) => v.stock > 0) ?? product?.variants[0])?.id ??
+      ""
   );
   const [qty, setQty] = useState(1);
   const [pincode, setPincode] = useState("");
@@ -54,15 +56,37 @@ export default function ProductDetailPage({
   const touchStartX = useRef<number | null>(null);
 
   if (!product) {
+    if (loading || products.length === 0) {
+      return (
+        <div className="mx-auto max-w-7xl px-4 py-16 text-center text-xs uppercase tracking-widest text-[#8C705F]">
+          Loading fragrance details...
+        </div>
+      );
+    }
     return (
-      <div className="mx-auto max-w-7xl px-4 py-16 text-center text-xs uppercase tracking-widest text-[#8C705F]">
-        Loading fragrance details...
+      <div className="mx-auto max-w-3xl px-4 py-20 text-center">
+        <h1 className="font-serif text-3xl font-semibold text-[#654D3E]">
+          Fragrance Not Found
+        </h1>
+        <p className="mt-2 text-xs text-neutral-500">
+          This perfume may have been moved or is no longer active.
+        </p>
+        <Link
+          href="/products"
+          className="btn-ajmal-dark mt-6 inline-flex px-7 py-3"
+        >
+          Browse All Fragrances
+        </Link>
       </div>
     );
   }
 
+  const safeImageIdx =
+    galleryImages.length > 0 ? activeImageIdx % galleryImages.length : 0;
+
   const selectedVariant =
     product.variants.find((v) => v.id === selectedVariantId) ??
+    product.variants.find((v) => v.stock > 0) ??
     product.variants[0];
   const isWishlisted = wishlistIds.includes(product.id);
   const related = products
@@ -148,7 +172,7 @@ export default function ProductDetailPage({
             >
               <div
                 className="flex h-full w-full transition-transform duration-500 ease-out"
-                style={{ transform: `translateX(-${activeImageIdx * 100}%)` }}
+                style={{ transform: `translateX(-${safeImageIdx * 100}%)` }}
               >
                 {galleryImages.length > 0 ? (
                   galleryImages.map((img, i) => (

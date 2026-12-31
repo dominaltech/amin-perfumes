@@ -72,16 +72,13 @@ export async function POST(req: NextRequest) {
       state: String(addr.state ?? ""),
       checkServiceability: true,
       customerId,
+      paymentMode: "COD",
     });
 
     const codExtraPaise = rupeesToPaise(
       Math.max(0, Number(settings.codExtraCharge ?? 0))
     );
     const codTotalPaise = quote.totalPaise + codExtraPaise;
-
-    const orderNo = `AMN-${new Date().getFullYear()}-${Math.floor(
-      1000 + Math.random() * 9000
-    )}-${Math.floor(100 + Math.random() * 900)}`;
 
     const sb = getSupabaseAdmin();
     await saveCustomerAddressIfNew(customerId, {
@@ -95,55 +92,52 @@ export async function POST(req: NextRequest) {
       pincode,
     });
 
-    const { data: createdOrder, error: orderErr } = await sb
+    const { data: orderId, error: rpcErr } = await sb.rpc(
+      "create_online_order_tx",
+      {
+        p_customer_id: customerId,
+        p_customer_name:
+          String(addr.recipientName || "").trim() || "Customer",
+        p_items: body.items,
+        p_coupon_code: quote.appliedCoupon ?? null,
+        p_delivery_paise: quote.deliveryPaise,
+        p_subtotal_paise: quote.subtotalPaise,
+        p_discount_paise: quote.discountPaise,
+        p_total_paise: codTotalPaise,
+        p_payment_status: "PENDING",
+        p_razorpay_order_id: null,
+        p_razorpay_payment_id: null,
+        p_shipping_address: addr,
+      }
+    );
+
+    if (rpcErr || !orderId) {
+      return NextResponse.json(
+        { message: rpcErr?.message || "Failed to place COD order" },
+        { status: 400 }
+      );
+    }
+
+    const { data: createdOrder } = await sb
       .from("Order")
-      .insert({
-        orderNo,
-        customerId,
-        subtotalPaise: quote.subtotalPaise,
-        discountPaise: quote.discountPaise,
-        couponCode: quote.appliedCoupon ?? null,
-        deliveryPaise: quote.deliveryPaise,
-        totalPaise: codTotalPaise,
-        paymentStatus: "PENDING",
+      .update({
         paymentMode: "COD",
         advancePaidPaise: 0,
         codBalancePaise: codTotalPaise,
         orderStatus: "CONFIRMED",
-        shippingAddress: addr,
         shippingProvider: "SHIPPRIME",
+        updatedAt: new Date().toISOString(),
       })
+      .eq("id", String(orderId))
       .select("id, orderNo")
       .single();
 
-    if (orderErr || !createdOrder) {
+    if (!createdOrder) {
       return NextResponse.json(
-        { message: orderErr?.message || "Failed to create COD order" },
+        { message: "Order created but confirmation metadata failed" },
         { status: 500 }
       );
     }
-
-    const variantIds = body.items.map((it) => it.variantId);
-    const { data: variants } = await sb
-      .from("Variant")
-      .select("id, mlSize, sku, pricePaise, product:Product(name)")
-      .in("id", variantIds);
-
-    const variantMap = new Map((variants ?? []).map((v) => [v.id, v]));
-    const itemsToInsert = body.items.map((it) => {
-      const v = variantMap.get(it.variantId);
-      const prod = v?.product as { name?: string } | null;
-      return {
-        orderId: createdOrder.id,
-        variantId: it.variantId,
-        productName: prod?.name ?? "Product",
-        mlSize: v?.mlSize ?? "Standard",
-        sku: v?.sku ?? "",
-        qty: it.qty,
-        unitPricePaise: Number(v?.pricePaise ?? 0),
-      };
-    });
-    await sb.from("OrderItem").insert(itemsToInsert);
 
     try {
       await syncCustomerDiscoveryRewardOnOrder({

@@ -369,6 +369,7 @@ export async function computeOrderQuote(
     state?: string;
     checkServiceability?: boolean;
     customerId?: string;
+    paymentMode?: "PREPAID" | "COD";
   }
 ) {
   if (!items || items.length === 0) {
@@ -500,7 +501,24 @@ export async function computeOrderQuote(
     }
   }
 
-  const discountPaise = couponDiscountPaise + discoveryDiscountPaise;
+  let prepaidDiscountPaise = 0;
+  if (options?.paymentMode === "PREPAID") {
+    const prepaidPct = Math.max(
+      0,
+      Number(rawSettings?.prepaidDiscountPercent ?? 0)
+    );
+    if (prepaidPct > 0) {
+      const rawPrepaidPaise = Math.round((subtotalPaise * prepaidPct) / 100);
+      const remainingAfterRewards = Math.max(
+        0,
+        subtotalPaise - couponDiscountPaise - discoveryDiscountPaise
+      );
+      prepaidDiscountPaise = Math.min(rawPrepaidPaise, remainingAfterRewards);
+    }
+  }
+
+  const discountPaise =
+    couponDiscountPaise + discoveryDiscountPaise + prepaidDiscountPaise;
 
   const spConfig = await getShipprimeRuntimeConfig(
     (rawSettings as Record<string, unknown> | null) ?? null
@@ -587,6 +605,7 @@ export async function computeOrderQuote(
     discountPaise,
     couponDiscountPaise,
     discoveryDiscountPaise,
+    prepaidDiscountPaise,
     discoveryRewardApplied: discoveryDiscountPaise > 0,
     purchasedHasDiscoverySet,
     deliveryPaise,

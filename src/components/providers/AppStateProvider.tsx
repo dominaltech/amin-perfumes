@@ -99,6 +99,7 @@ interface AppStateContextValue {
   toggleWishlist: (productId: string) => void;
 
   activeCustomer: Customer | null;
+  authLoading: boolean;
   loginCustomer: (
     phone: string,
     password: string
@@ -108,6 +109,7 @@ interface AppStateContextValue {
     phone: string,
     password: string
   ) => Promise<Customer>;
+  updateCustomerName: (name: string) => Promise<void>;
   logoutCustomer: () => void;
   addCustomerAddress: (addr: Omit<Address, "id">) => Promise<void>;
   setDefaultAddress: (addrId: string) => Promise<void>;
@@ -156,6 +158,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
   const [orders, setOrders] = useState<OnlineOrder[]>([]);
   const [activeCustomer, setActiveCustomer] = useState<Customer | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
@@ -199,24 +202,38 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   }, [wishlistIds]);
 
-  const loadCustomerSession = useCallback(async () => {
+  const loadCustomerSession = useCallback(async (throwOnError = false): Promise<boolean> => {
     const { accessToken } = getStoreTokens();
     if (!accessToken) {
       setActiveCustomer(null);
       setOrders([]);
-      return;
+      setAuthLoading(false);
+      return false;
     }
     try {
-      const [me, myOrders] = await Promise.all([
-        storeFetch<Customer>("/customers/me"),
-        storeFetch<OnlineOrder[]>("/orders/my"),
-      ]);
+      const me = await storeFetch<Customer>("/customers/me");
       setActiveCustomer(me);
+      const myOrders = await storeFetch<OnlineOrder[]>("/orders/my").catch(
+        () => [] as OnlineOrder[]
+      );
       setOrders(myOrders);
-    } catch {
-      clearStoreTokens();
-      setActiveCustomer(null);
-      setOrders([]);
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : "";
+      const isAuthFailure =
+        msg.includes("401") ||
+        msg.includes("unauthorized") ||
+        msg.includes("not found") ||
+        msg.includes("invalid");
+      if (isAuthFailure) {
+        clearStoreTokens();
+        setActiveCustomer(null);
+        setOrders([]);
+      }
+      if (throwOnError) throw err;
+      return false;
+    } finally {
+      setAuthLoading(false);
     }
   }, []);
 
@@ -303,8 +320,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [loadCustomerSession]);
 
   useEffect(() => {
+    void loadCustomerSession();
     void refreshStore();
-  }, [refreshStore]);
+  }, [loadCustomerSession, refreshStore]);
 
   const cartCount = useMemo(
     () => cart.reduce((acc, item) => acc + item.qty, 0),
@@ -318,9 +336,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const discoveryRewardEligible = Boolean(
     settings.discoveryRewardEnabled !== false &&
-      Number(settings.discoveryRewardValue ?? 499) > 0 &&
-      activeCustomer?.discoveryRewardUnlocked &&
-      !activeCustomer?.discoveryRewardRedeemed
+    Number(settings.discoveryRewardValue ?? 499) > 0 &&
+    activeCustomer?.discoveryRewardUnlocked &&
+    !activeCustomer?.discoveryRewardRedeemed
   );
 
   const discoveryRewardAmount = useMemo(() => {
@@ -489,7 +507,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         false
       );
       saveStoreTokens(res.accessToken, res.refreshToken);
-      await loadCustomerSession();
+      const sessionOk = await loadCustomerSession(true);
+      if (!sessionOk) {
+        throw new Error("Could not load account profile after sign in.");
+      }
       showToast("Signed in successfully.");
       return { ok: true };
     } catch (err) {
@@ -523,9 +544,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       false
     );
     saveStoreTokens(res.accessToken, res.refreshToken);
-    await loadCustomerSession();
+    try {
+      await loadCustomerSession(true);
+    } catch {
+      setActiveCustomer(res.user);
+    }
     showToast("Account created successfully!");
     return res.user;
+  };
+
+  const updateCustomerName = async (name: string) => {
+    const updated = await storeFetch<{ id: string; name: string; phone: string }>(
+      "/customers/me",
+      {
+        method: "PATCH",
+        body: JSON.stringify({ name: name.trim() }),
+      }
+    );
+    setActiveCustomer((prev) =>
+      prev ? { ...prev, name: updated.name } : prev
+    );
+    showToast("Profile updated!");
   };
 
   const logoutCustomer = () => {
@@ -715,8 +754,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         wishlistIds,
         toggleWishlist,
         activeCustomer,
+        authLoading,
         loginCustomer,
         registerCustomerQuick,
+        updateCustomerName,
         logoutCustomer,
         addCustomerAddress,
         setDefaultAddress,
@@ -725,7 +766,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         verifyCashfreeOrder,
         reportCashfreeIncomplete,
         refreshOrderTracking,
-        refreshCustomerSession: loadCustomerSession,
+        refreshCustomerSession: async () => {
+          await loadCustomerSession();
+        },
         refreshStore,
         toastMessage,
         showToast,

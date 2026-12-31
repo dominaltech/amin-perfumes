@@ -1,4 +1,4 @@
-const MEDIA_CACHE = "amin-store-media-v2";
+const MEDIA_CACHE = "amin-store-media-v3";
 
 function isCacheableMedia(url) {
   if (url.origin === self.location.origin && url.pathname.startsWith("/images/")) {
@@ -40,14 +40,24 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.open(MEDIA_CACHE).then(async (cache) => {
       const cached = await cache.match(event.request, { ignoreSearch: false });
+      const fetchPromise = fetch(event.request)
+        .then((res) => {
+          if (res && (res.ok || res.type === "opaque")) {
+            cache.put(event.request, res.clone()).catch(() => undefined);
+          }
+          return res;
+        })
+        .catch(() => cached);
+
       if (cached) {
+        if (url.origin === self.location.origin && url.pathname.startsWith("/images/")) {
+          // Stale-while-revalidate local assets so deployments update them without cache stuck
+          event.waitUntil(fetchPromise);
+        }
         return cached;
       }
-      const res = await fetch(event.request);
-      if (res && (res.ok || res.type === "opaque")) {
-        cache.put(event.request, res.clone()).catch(() => undefined);
-      }
-      return res;
+      const networkRes = await fetchPromise;
+      return networkRes || Response.error();
     })
   );
 });

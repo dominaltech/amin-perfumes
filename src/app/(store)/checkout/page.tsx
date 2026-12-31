@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { storeFetch } from "@/lib/api";
-import { formatINR } from "@/lib/format";
+import { formatINR, normalizeIndianPhoneInput } from "@/lib/format";
 import { Address } from "@/lib/types";
 
 interface LiveShippingQuote {
@@ -77,6 +77,7 @@ export default function CheckoutPage() {
     settings,
     discoveryRewardAmount,
     activeCustomer,
+    authLoading,
     createCashfreeSession,
     verifyCashfreeOrder,
     reportCashfreeIncomplete,
@@ -254,32 +255,42 @@ export default function CheckoutPage() {
     }
     if (
       !initializedAddressRef.current &&
-      activeCustomer.addresses.length > 0 &&
-      !line1
+      activeCustomer.addresses.length > 0
     ) {
+      const matchedStored = line1
+        ? activeCustomer.addresses.find(
+            (a) =>
+              a.line1.trim().toLowerCase() === line1.trim().toLowerCase() &&
+              String(a.pincode ?? "").replace(/\D/g, "").slice(-6) ===
+                pincode.replace(/\D/g, "").slice(-6)
+          )
+        : undefined;
       initializedAddressRef.current = true;
       const def =
+        matchedStored ??
         activeCustomer.addresses.find((a) => a.isDefault) ??
         activeCustomer.addresses[0];
       if (def) {
         setSelectedAddressId(def.id);
-        const cleanDefPin = String(def.pincode ?? "")
-          .replace(/\D/g, "")
-          .slice(0, 6);
-        if (cleanDefPin.length === 6) {
-          setPincode(cleanDefPin);
-          setCommittedNewPin(cleanDefPin);
-          autoLookupPinRef.current = cleanDefPin;
-        }
-        setCity(def.city ?? "");
-        setStateName(def.state ?? "");
-        setLine1(def.line1 ?? "");
-        setLine2(def.line2 ?? "");
-        if (
-          def.recipientName &&
-          def.recipientName.trim().toLowerCase() !== "customer"
-        ) {
-          setName((prevName) => prevName.trim() || def.recipientName.trim());
+        if (!line1) {
+          const cleanDefPin = String(def.pincode ?? "")
+            .replace(/\D/g, "")
+            .slice(0, 6);
+          if (cleanDefPin.length === 6) {
+            setPincode(cleanDefPin);
+            setCommittedNewPin(cleanDefPin);
+            autoLookupPinRef.current = cleanDefPin;
+          }
+          setCity(def.city ?? "");
+          setStateName(def.state ?? "");
+          setLine1(def.line1 ?? "");
+          setLine2(def.line2 ?? "");
+          if (
+            def.recipientName &&
+            def.recipientName.trim().toLowerCase() !== "customer"
+          ) {
+            setName((prevName) => prevName.trim() || def.recipientName.trim());
+          }
         }
       }
     }
@@ -478,7 +489,7 @@ export default function CheckoutPage() {
     setPaymentError(null);
     if (!activeCustomer) {
       showToast("Please create an account or sign in first.");
-      router.push("/profile?mode=register&next=/checkout");
+      router.push("/login?mode=register&next=/checkout");
       return;
     }
     if (!name.trim() || phone.replace(/\D/g, "").length < 10) {
@@ -691,6 +702,19 @@ export default function CheckoutPage() {
     );
   }
 
+  if (authLoading) {
+    return (
+      <div className="bg-[#FAF8F4] min-h-[70vh] flex items-center justify-center px-4">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Loader2 className="h-8 w-8 animate-spin text-[#B88933]" />
+          <p className="text-xs font-semibold uppercase tracking-widest text-neutral-600">
+            Restoring your session...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (!activeCustomer) {
     return (
       <div className="bg-[#FAF8F4] min-h-[70vh] py-16 px-4">
@@ -709,7 +733,7 @@ export default function CheckoutPage() {
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link
-              href="/profile?mode=register&next=/checkout"
+              href="/login?mode=register&next=/checkout"
               className="btn-ajmal-dark px-7 py-3.5"
             >
               Create Account
@@ -785,11 +809,12 @@ export default function CheckoutPage() {
                   </label>
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
                     required
-                    maxLength={10}
                     value={phone}
                     onChange={(e) =>
-                      setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+                      setPhone(normalizeIndianPhoneInput(e.target.value, phone))
                     }
                     placeholder="10-digit mobile number"
                     className="mt-1.5 w-full border border-[#E8E2D7] px-3.5 py-2.5 text-sm outline-none focus:border-[#B88933]"
@@ -1178,16 +1203,17 @@ export default function CheckoutPage() {
                 </div>
               )}
               {(() => {
-                const codEnabled = settings.codEnabled !== false;
+                const codAdvance = Math.max(
+                  0,
+                  Number(settings.codAdvanceAmount ?? 0)
+                );
+                const codEnabled =
+                  settings.codEnabled !== false && codAdvance <= 0;
                 const prepaidPct = Math.max(
                   0,
                   Number(settings.prepaidDiscountPercent ?? 0)
                 );
                 const codFee = Math.max(0, Number(settings.codExtraCharge ?? 0));
-                const codAdvance = Math.max(
-                  0,
-                  Number(settings.codAdvanceAmount ?? 0)
-                );
                 const prepaidDiscountAmt = Math.round(
                   (cartSubtotal * prepaidPct) / 100
                 );

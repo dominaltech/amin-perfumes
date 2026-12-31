@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { MapPin, Plus, Trash2 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { AccountTabs } from "@/components/store/AccountTabs";
@@ -8,6 +9,7 @@ import { AccountTabs } from "@/components/store/AccountTabs";
 export default function AddressesPage() {
   const {
     activeCustomer,
+    authLoading,
     addCustomerAddress,
     setDefaultAddress,
     deleteCustomerAddress,
@@ -44,6 +46,21 @@ export default function AddressesPage() {
       <AccountTabs active="addresses" />
 
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+        {!authLoading && !activeCustomer ? (
+          <div className="border border-[#E8E2D7] bg-[#FAF8F4] py-16 text-center px-4">
+            <MapPin className="mx-auto h-9 w-9 text-[#B88933]" />
+            <p className="mt-3 font-serif text-2xl font-semibold">
+              Sign in to manage Saved Addresses
+            </p>
+            <Link
+              href="/login?next=/addresses"
+              className="mt-5 inline-block bg-[#141414] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-white"
+            >
+              Sign In / Create Account
+            </Link>
+          </div>
+        ) : (
+          <>
         <div className="mb-6 flex items-center justify-between">
           <h2 className="font-serif text-2xl font-semibold">Saved Addresses</h2>
           <button
@@ -83,8 +100,9 @@ export default function AddressesPage() {
               <input
                 required
                 maxLength={6}
+                inputMode="numeric"
                 value={pincode}
-                onChange={(e) => setPincode(e.target.value)}
+                onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="400001"
                 className="mt-1 w-full border border-[#E8E2D7] bg-white px-3 py-2 text-sm"
               />
@@ -188,6 +206,8 @@ export default function AddressesPage() {
             </div>
           ))}
         </div>
+          </>
+        )}
       </div>
     </div>
   );

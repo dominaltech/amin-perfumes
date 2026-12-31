@@ -65,3 +65,42 @@ export async function GET(req: NextRequest) {
   }
 }
 
+export async function PATCH(req: NextRequest) {
+  try {
+    const customerId = getAuthCustomerId(req);
+    if (!customerId) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+    const body = (await req.json()) as { name?: string };
+    const cleanName = String(body.name ?? "").trim().slice(0, 80);
+    if (!cleanName) {
+      return NextResponse.json(
+        { message: "Please enter a valid name." },
+        { status: 400 }
+      );
+    }
+    const sb = getSupabaseAdmin();
+    const { data: updated, error } = await sb
+      .from("Customer")
+      .update({
+        name: cleanName,
+        updatedAt: new Date().toISOString(),
+      })
+      .eq("id", customerId)
+      .select("id, name, phone")
+      .single();
+    if (error || !updated) {
+      return NextResponse.json(
+        { message: error?.message ?? "Failed to update profile" },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json(updated);
+  } catch (err) {
+    return NextResponse.json(
+      { message: err instanceof Error ? err.message : "Failed to update profile" },
+      { status: 500 }
+    );
+  }
+}
+

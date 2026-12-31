@@ -294,43 +294,22 @@ export default function HomePage() {
                   decoding="async"
                   className="absolute inset-0 h-full w-full object-cover object-center"
                 />
-                <div
-                  className={`absolute inset-0 ${slide.theme === "dark"
-                      ? "bg-gradient-to-b from-[#3B2C23]/75 via-[#3B2C23]/30 to-[#3B2C23]/55"
-                      : "bg-gradient-to-b from-[#3B2C23]/60 via-[#F8F5F2]/45 to-[#3B2C23]/25"
-                    }`}
-                />
+                <div className="absolute inset-0 bg-gradient-to-b from-[#2B1D16]/72 via-[#2B1D16]/32 to-[#2B1D16]/55" />
 
                 <div className="relative z-20 mx-auto flex h-full max-w-4xl flex-col items-center justify-start px-5 pt-20 sm:pt-24 text-center">
-                  <p
-                    className={`font-serif text-lg sm:text-xl italic ${slide.theme === "dark"
-                        ? "text-[#EFE9E3]"
-                        : "text-[#654D3E]"
-                      }`}
-                  >
+                  <p className="font-serif text-lg sm:text-xl italic text-[#EFE9E3] drop-shadow-xs">
                     {slide.eyebrow}
                   </p>
-                  <h1
-                    className={`mt-1 font-serif text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.04] ${slide.theme === "dark" ? "text-white" : "text-[#654D3E]"
-                      }`}
-                  >
+                  <h1 className="mt-1 font-serif text-4xl sm:text-6xl lg:text-7xl font-semibold tracking-tight leading-[1.04] text-white drop-shadow-sm">
                     {slide.title}
                   </h1>
-                  <p
-                    className={`mt-2.5 max-w-lg text-xs sm:text-sm font-medium ${slide.theme === "dark"
-                        ? "text-white/90"
-                        : "text-[#654D3E]"
-                      }`}
-                  >
+                  <p className="mt-2.5 max-w-lg text-xs sm:text-sm font-medium text-white/95 drop-shadow-xs">
                     {slide.subtitle}
                   </p>
                   <div className="mt-5">
                     <Link
                       href={slide.link}
-                      className={`inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] transition-colors ${slide.theme === "dark"
-                          ? "bg-white text-[#2B1D16] hover:bg-[#EFE9E3]"
-                          : "bg-[#654D3E] text-white hover:bg-[#4e3b2f]"
-                        }`}
+                      className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2B1D16] transition-colors hover:bg-[#EFE9E3]"
                     >
                       {slide.ctaLabel || "Shop Now"}
                       <ArrowRight className="h-3.5 w-3.5" />

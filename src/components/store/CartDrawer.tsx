@@ -45,10 +45,13 @@ export function CartDrawer() {
 
   if (!cartDrawerOpen) return null;
 
-  const discountAmount = appliedCoupon
-    ? appliedCoupon.type === "PERCENT"
-      ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
-      : Math.min(cartSubtotal, appliedCoupon.value)
+  const couponEligible =
+    Boolean(appliedCoupon) &&
+    cartSubtotal >= Number(appliedCoupon?.minOrder ?? 0);
+  const discountAmount = couponEligible
+    ? appliedCoupon!.type === "PERCENT"
+      ? Math.round((cartSubtotal * appliedCoupon!.value) / 100)
+      : Math.min(cartSubtotal, appliedCoupon!.value)
     : 0;
   const grandTotal = Math.max(0, cartSubtotal - discountAmount - discoveryRewardAmount);
 
@@ -218,7 +221,7 @@ export function CartDrawer() {
             {couponMsg && (
               <p className="mb-2 text-[11px] text-[#654D3E] font-semibold">{couponMsg}</p>
             )}
-            {appliedCoupon && (
+            {couponEligible && appliedCoupon ? (
               <div className="mb-2 flex items-center justify-between bg-[#EFE9E3]/45 px-3 py-1.5 text-xs">
                 <span>
                   Coupon <strong>{appliedCoupon.code}</strong> (-{formatINR(discountAmount)})
@@ -235,7 +238,12 @@ export function CartDrawer() {
                   Remove
                 </button>
               </div>
-            )}
+            ) : appliedCoupon ? (
+              <p className="mb-2 text-[11px] text-amber-700">
+                Add {formatINR(Math.max(0, Number(appliedCoupon.minOrder ?? 0) - cartSubtotal))} more for coupon{" "}
+                <strong>{appliedCoupon.code}</strong>
+              </p>
+            ) : null}
 
             <div className="space-y-1.5 text-xs text-neutral-600">
               <div className="flex justify-between">

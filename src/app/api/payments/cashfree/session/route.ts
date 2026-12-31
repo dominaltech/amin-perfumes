@@ -83,6 +83,7 @@ export async function POST(req: NextRequest) {
       state: body.address.state,
       checkServiceability: true,
       customerId,
+      paymentMode: "PREPAID",
     });
     if (quote.totalPaise < 100) {
       return NextResponse.json(
