@@ -42,8 +42,8 @@ export function PerfumeSprayPreloader() {
     // 5x denser, ultra-tiny atomizer mist sprinkle droplets
     const count = heavy ? 875 : 475;
     // Nozzle tip origin in canvas coords (320 x 210 logical)
-    const originX = 112;
-    const originY = 58;
+    const originX = 170;
+    const originY = 33;
 
     const tints = [
       "rgba(255, 250, 236,", // luminous pearl white-gold
@@ -101,7 +101,7 @@ export function PerfumeSprayPreloader() {
     if (!ctx) return;
 
     const width = 320;
-    const height = 210;
+    const height = 208;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = width * dpr;
     canvas.height = height * dpr;
@@ -124,15 +124,15 @@ export function PerfumeSprayPreloader() {
 
       // Translucent nozzle cone flash right at ejection
       if (plumeAlphaRef.current > 0.01) {
-        const grad = ctx.createLinearGradient(110, 58, 255, 20);
+        const grad = ctx.createLinearGradient(170, 33, 312, 8);
         grad.addColorStop(0, `rgba(255, 252, 240, ${plumeAlphaRef.current * 0.7})`);
         grad.addColorStop(0.45, `rgba(225, 189, 114, ${plumeAlphaRef.current * 0.25})`);
         grad.addColorStop(1, "rgba(255, 255, 255, 0)");
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.moveTo(110, 58);
-        ctx.lineTo(260, 6);
-        ctx.lineTo(255, 98);
+        ctx.moveTo(170, 33);
+        ctx.lineTo(316, 0);
+        ctx.lineTo(312, 74);
         ctx.closePath();
         ctx.fill();
         plumeAlphaRef.current *= 0.88;
@@ -282,18 +282,18 @@ export function PerfumeSprayPreloader() {
       <div className="pointer-events-none absolute h-96 w-96 rounded-full bg-[#D8B467]/15 blur-3xl" />
 
       {/* Crystal Architectural Flacon + Real-Time Canvas Atomizer Mist */}
-      <div className="relative flex h-56 w-80 items-center justify-center">
+      <div className="relative flex h-52 w-80 items-center justify-center">
         {/* Realistic Conical Mist Canvas */}
         <canvas
           ref={canvasRef}
           className="pointer-events-none absolute inset-0 z-20 h-full w-full"
-          style={{ width: 320, height: 210 }}
+          style={{ width: 320, height: 208 }}
         />
 
         {/* Architectural Light Crystal Perfume Bottle */}
         <svg
           viewBox="0 0 180 220"
-          className="relative z-10 -ml-14 h-52 w-44 drop-shadow-[0_18px_30px_rgba(101,77,62,0.16)]"
+          className="relative z-10 h-52 w-44 drop-shadow-[0_18px_30px_rgba(101,77,62,0.16)]"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
