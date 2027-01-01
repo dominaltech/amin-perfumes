@@ -126,6 +126,13 @@ export async function POST(req: NextRequest) {
         codBalancePaise: codTotalPaise,
         orderStatus: "CONFIRMED",
         shippingProvider: "SHIPPRIME",
+        courierName: quote.shippingQuote.courierName ?? null,
+        shipprimeZone: quote.shippingQuote.zone ?? null,
+        estimatedDelivery: quote.shippingQuote.estimatedDelivery ?? null,
+        packageWeightKg: quote.parcel?.weightKg ?? null,
+        packageLengthCm: quote.parcel?.lengthCm ?? null,
+        packageBreadthCm: quote.parcel?.breadthCm ?? null,
+        packageHeightCm: quote.parcel?.heightCm ?? null,
         updatedAt: new Date().toISOString(),
       })
       .eq("id", String(orderId))

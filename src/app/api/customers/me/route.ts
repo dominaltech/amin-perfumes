@@ -51,6 +51,15 @@ export async function GET(req: NextRequest) {
       .slice()
       .sort((a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault)));
 
+    const unlockedAtRaw = c.discoveryRewardUnlockedAt
+      ? String(c.discoveryRewardUnlockedAt)
+      : null;
+    const unlockedAtMs = unlockedAtRaw ? new Date(unlockedAtRaw).getTime() : NaN;
+    const expiresAt = Number.isFinite(unlockedAtMs)
+      ? new Date(unlockedAtMs + 30 * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+    const isExpired = expiresAt ? Date.now() > Date.parse(expiresAt) : false;
+
     return NextResponse.json({
       id: c.id,
       name: c.name,
@@ -61,8 +70,10 @@ export async function GET(req: NextRequest) {
       onlineOrdersCount: orders.length,
       offlineBillsCount: bills.length,
       totalSpend: paiseToRupees(onlineSpend + offlineSpend),
-      discoveryRewardUnlocked: Boolean(c.discoveryRewardUnlocked),
+      discoveryRewardUnlocked: Boolean(c.discoveryRewardUnlocked) && !isExpired,
       discoveryRewardRedeemed: Boolean(c.discoveryRewardRedeemed),
+      discoveryRewardUnlockedAt: unlockedAtRaw,
+      discoveryRewardExpiresAt: expiresAt,
     });
   } catch (err) {
     return NextResponse.json(

@@ -18,7 +18,9 @@ export async function GET() {
       return NextResponse.json({ message: error.message }, { status: 500 });
     }
 
-    const mapped = (data ?? []).map((p) => {
+    const mapped = (data ?? [])
+      .filter((p) => (p as Record<string, unknown>).showOnWebsite !== false)
+      .map((p) => {
       const variants = ((p.variants ?? []) as Array<Record<string, unknown>>)
         .slice()
         .sort((a, b) => Number(a.pricePaise ?? 0) - Number(b.pricePaise ?? 0));

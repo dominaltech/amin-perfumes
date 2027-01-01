@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2, Truck } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
+import { computeCouponEligibility } from "@/lib/coupon";
 import { formatINR } from "@/lib/format";
 
 export default function CartPage() {
@@ -30,14 +31,11 @@ export default function CartPage() {
     return Boolean(prod?.showFreeDelivery);
   });
 
-  const couponEligible =
-    Boolean(appliedCoupon) &&
-    cartSubtotal >= Number(appliedCoupon?.minOrder ?? 0);
-  const discount = couponEligible
-    ? appliedCoupon!.type === "PERCENT"
-      ? Math.round((cartSubtotal * appliedCoupon!.value) / 100)
-      : Math.min(cartSubtotal, appliedCoupon!.value)
-    : 0;
+  const discount = computeCouponEligibility(
+    appliedCoupon,
+    cart,
+    products
+  ).discountAmount;
   const total = Math.max(0, cartSubtotal - discount - discoveryRewardAmount);
 
   const handleCoupon = async (e: React.FormEvent) => {

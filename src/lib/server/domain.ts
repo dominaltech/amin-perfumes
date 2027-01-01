@@ -161,7 +161,9 @@ export async function getPublicSettings() {
       shipprimeDefaultBreadthCm: 10,
       shipprimeDefaultHeightCm: 8,
       codEnabled: true,
+      prepaidDiscountType: "PERCENT" as const,
       prepaidDiscountPercent: 0,
+      prepaidDiscountFlat: 0,
       codExtraCharge: 0,
       codAdvanceAmount: 0,
       categoryConfig: DEFAULT_CATEGORY_CONFIG,
@@ -239,7 +241,14 @@ export async function getPublicSettings() {
       data.shipprimeDefaultHeightCm ?? data.shiprocketDefaultHeightCm ?? 8
     ),
     codEnabled: typeof data.codEnabled === "boolean" ? data.codEnabled : true,
+    prepaidDiscountType:
+      String(data.prepaidDiscountType ?? "PERCENT").toUpperCase() === "FLAT"
+        ? ("FLAT" as const)
+        : ("PERCENT" as const),
     prepaidDiscountPercent: Number(data.prepaidDiscountPercent ?? 0),
+    prepaidDiscountFlat: paiseToRupees(
+      Number(data.prepaidDiscountFlatPaise ?? 0)
+    ),
     codExtraCharge: paiseToRupees(Number(data.codExtraChargePaise ?? 0)),
     codAdvanceAmount: paiseToRupees(Number(data.codAdvanceAmountPaise ?? 0)),
     categoryConfig,
@@ -381,7 +390,7 @@ export async function computeOrderQuote(
   const [{ data: variants, error }, { data: rawSettings }] = await Promise.all([
     sb
       .from("Variant")
-      .select("*, product:Product(name, slug, isActive, isDiscoverySet)")
+      .select("*, product:Product(*)")
       .in("id", variantIds),
     sb.from("ShopSettings").select("*").eq("id", "default").maybeSingle(),
   ]);
@@ -390,8 +399,9 @@ export async function computeOrderQuote(
 
   const variantMap = new Map((variants ?? []).map((v) => [v.id, v]));
   let subtotalPaise = 0;
-  let eligibleNonDiscoverySubtotalPaise = 0;
+  let eligiblePerfumeSubtotalPaise = 0;
   let purchasedHasDiscoverySet = false;
+  const lineEntries: Array<{ category: string; linePaise: number }> = [];
   const parcelInputs: Array<{
     qty: number;
     weightGrams?: number | null;
@@ -407,9 +417,16 @@ export async function computeOrderQuote(
     }
     const v = variantMap.get(reqItem.variantId);
     const prod = (Array.isArray(v?.product) ? v.product[0] : v?.product) as
-      | { name?: string; slug?: string; isActive?: boolean; isDiscoverySet?: boolean }
+      | {
+          name?: string;
+          slug?: string;
+          category?: string;
+          isActive?: boolean;
+          showOnWebsite?: boolean;
+          isDiscoverySet?: boolean;
+        }
       | undefined;
-    if (!v || !prod?.isActive) {
+    if (!v || !prod?.isActive || prod.showOnWebsite === false) {
       throw new Error("Selected perfume variant is unavailable");
     }
     if (v.stock < qty) {
@@ -418,11 +435,13 @@ export async function computeOrderQuote(
       );
     }
     const linePaise = v.pricePaise * qty;
+    const prodCategory = String(prod.category ?? "").trim();
     subtotalPaise += linePaise;
+    lineEntries.push({ category: prodCategory, linePaise });
     if (isDiscoverySetProduct(prod)) {
       purchasedHasDiscoverySet = true;
-    } else {
-      eligibleNonDiscoverySubtotalPaise += linePaise;
+    } else if (prodCategory.toLowerCase() === "perfumes") {
+      eligiblePerfumeSubtotalPaise += linePaise;
     }
     parcelInputs.push({
       qty,
@@ -451,15 +470,39 @@ export async function computeOrderQuote(
     ) {
       throw new Error("Coupon code is invalid or expired");
     }
-    if (subtotalPaise < rupeesToPaise(coupon.minOrder)) {
+
+    const applicableCats = Array.isArray(coupon.applicableCategories)
+      ? (coupon.applicableCategories as string[])
+          .map((c) => String(c ?? "").trim())
+          .filter(Boolean)
+      : [];
+    const allowedCatsLower = new Set(
+      applicableCats.map((c) => c.toLowerCase())
+    );
+    const eligibleCouponSubtotalPaise =
+      allowedCatsLower.size === 0
+        ? subtotalPaise
+        : lineEntries
+            .filter((le) => allowedCatsLower.has(le.category.toLowerCase()))
+            .reduce((sum, le) => sum + le.linePaise, 0);
+
+    if (allowedCatsLower.size > 0 && eligibleCouponSubtotalPaise <= 0) {
       throw new Error(
-        `Minimum order of ₹${coupon.minOrder} required for ${code}`
+        `Coupon ${code} is valid only on: ${applicableCats.join(", ")}`
+      );
+    }
+
+    if (eligibleCouponSubtotalPaise < rupeesToPaise(coupon.minOrder)) {
+      throw new Error(
+        allowedCatsLower.size > 0
+          ? `Minimum ₹${coupon.minOrder} of ${applicableCats.join(" / ")} required for ${code}`
+          : `Minimum order of ₹${coupon.minOrder} required for ${code}`
       );
     }
     couponDiscountPaise =
       coupon.type === "PERCENT"
-        ? Math.round((subtotalPaise * coupon.value) / 100)
-        : Math.min(subtotalPaise, rupeesToPaise(coupon.value));
+        ? Math.round((eligibleCouponSubtotalPaise * coupon.value) / 100)
+        : Math.min(eligibleCouponSubtotalPaise, rupeesToPaise(coupon.value));
     appliedCoupon = coupon.code;
   }
 
@@ -478,24 +521,33 @@ export async function computeOrderQuote(
     rewardEnabled &&
     rewardValue > 0 &&
     options?.customerId &&
-    eligibleNonDiscoverySubtotalPaise > 0
+    eligiblePerfumeSubtotalPaise > 0
   ) {
     const { data: cust } = await sb
       .from("Customer")
-      .select("discoveryRewardUnlocked, discoveryRewardRedeemed")
+      .select(
+        "discoveryRewardUnlocked, discoveryRewardRedeemed, discoveryRewardUnlockedAt"
+      )
       .eq("id", options.customerId)
       .maybeSingle();
 
-    if (cust?.discoveryRewardUnlocked && !cust?.discoveryRewardRedeemed) {
+    const unlockedAtMs = cust?.discoveryRewardUnlockedAt
+      ? new Date(String(cust.discoveryRewardUnlockedAt)).getTime()
+      : NaN;
+    const within30Days =
+      !Number.isFinite(unlockedAtMs) ||
+      Date.now() - unlockedAtMs <= 30 * 24 * 60 * 60 * 1000;
+
+    if (cust?.discoveryRewardUnlocked && !cust?.discoveryRewardRedeemed && within30Days) {
       const rawRewardPaise =
         rewardType === "PERCENT"
-          ? Math.round((eligibleNonDiscoverySubtotalPaise * Math.min(100, rewardValue)) / 100)
+          ? Math.round((eligiblePerfumeSubtotalPaise * Math.min(100, rewardValue)) / 100)
           : rupeesToPaise(rewardValue);
 
       const remainingAfterCoupon = Math.max(0, subtotalPaise - couponDiscountPaise);
       discoveryDiscountPaise = Math.min(
         rawRewardPaise,
-        eligibleNonDiscoverySubtotalPaise,
+        eligiblePerfumeSubtotalPaise,
         remainingAfterCoupon
       );
     }
@@ -503,12 +555,25 @@ export async function computeOrderQuote(
 
   let prepaidDiscountPaise = 0;
   if (options?.paymentMode === "PREPAID") {
+    const prepaidType =
+      String(rawSettings?.prepaidDiscountType ?? "PERCENT").toUpperCase() === "FLAT"
+        ? "FLAT"
+        : "PERCENT";
     const prepaidPct = Math.max(
       0,
       Number(rawSettings?.prepaidDiscountPercent ?? 0)
     );
-    if (prepaidPct > 0) {
-      const rawPrepaidPaise = Math.round((subtotalPaise * prepaidPct) / 100);
+    const prepaidFlatPaise = Math.max(
+      0,
+      Number(rawSettings?.prepaidDiscountFlatPaise ?? 0)
+    );
+    const rawPrepaidPaise =
+      prepaidType === "FLAT"
+        ? prepaidFlatPaise
+        : prepaidPct > 0
+        ? Math.round((subtotalPaise * prepaidPct) / 100)
+        : 0;
+    if (rawPrepaidPaise > 0) {
       const remainingAfterRewards = Math.max(
         0,
         subtotalPaise - couponDiscountPaise - discoveryDiscountPaise

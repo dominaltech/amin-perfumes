@@ -57,6 +57,7 @@ export interface Product {
   isSingleVariant?: boolean;
   isDiscoverySet?: boolean;
   showFreeDelivery?: boolean;
+  showOnWebsite?: boolean;
   variants: ProductVariant[];
 }
 
@@ -86,6 +87,8 @@ export interface Customer {
   lastVisit: string;
   discoveryRewardUnlocked?: boolean;
   discoveryRewardRedeemed?: boolean;
+  discoveryRewardUnlockedAt?: string | null;
+  discoveryRewardExpiresAt?: string | null;
 }
 
 export interface OrderItem {
@@ -226,6 +229,7 @@ export interface Coupon {
   usageCount: number;
   expiryDate: string;
   isActive: boolean;
+  applicableCategories?: string[];
 }
 
 export interface StaffUser {
@@ -262,7 +266,9 @@ export interface ShopSettings {
   shipprimeDefaultBreadthCm?: number;
   shipprimeDefaultHeightCm?: number;
   codEnabled?: boolean;
+  prepaidDiscountType?: "PERCENT" | "FLAT";
   prepaidDiscountPercent?: number;
+  prepaidDiscountFlat?: number;
   codExtraCharge?: number;
   codAdvanceAmount?: number;
   categoryConfig?: CategoryConfigItem[];

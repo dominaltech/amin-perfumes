@@ -14,6 +14,7 @@ import {
   saveStoreTokens,
   storeFetch,
 } from "@/lib/api";
+import { computeCouponEligibility } from "@/lib/coupon";
 import {
   readCatalogSnapshot,
   writeCatalogSnapshot,
@@ -68,6 +69,7 @@ interface AppStateContextValue {
   loading: boolean;
   products: Product[];
   banners: BannerAd[];
+  coupons: Coupon[];
   settings: ShopSettings;
   orders: OnlineOrder[];
 
@@ -155,6 +157,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [products, setProducts] = useState<Product[]>([]);
   const [banners, setBanners] = useState<BannerAd[]>([]);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [settings, setSettings] = useState<ShopSettings>(
     DEFAULT_PUBLIC_SETTINGS
   );
@@ -269,6 +272,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const mustFetchFull =
         force || !cached || !currentCv || cached.cv !== currentCv;
 
+      void storeFetch<Coupon[]>("/marketing/coupons", { cache: "no-store" })
+        .then((cps) => setCoupons(Array.isArray(cps) ? cps : []))
+        .catch(() => {});
+
       if (mustFetchFull) {
         const [prods, bans, pubSettings] = await Promise.all([
           storeFetch<Product[]>("/products", { cache: "no-store" }).catch(
@@ -336,40 +343,40 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [cart]
   );
 
+  const discoveryRewardNotExpired = useMemo(() => {
+    if (!activeCustomer?.discoveryRewardExpiresAt) return true;
+    const expMs = new Date(activeCustomer.discoveryRewardExpiresAt).getTime();
+    return Number.isNaN(expMs) || Date.now() <= expMs;
+  }, [activeCustomer?.discoveryRewardExpiresAt]);
+
   const discoveryRewardEligible = Boolean(
     settings.discoveryRewardEnabled !== false &&
     Number(settings.discoveryRewardValue ?? 499) > 0 &&
     activeCustomer?.discoveryRewardUnlocked &&
-    !activeCustomer?.discoveryRewardRedeemed
+    !activeCustomer?.discoveryRewardRedeemed &&
+    discoveryRewardNotExpired
   );
 
   const discoveryRewardAmount = useMemo(() => {
     if (!discoveryRewardEligible || cart.length === 0) return 0;
-    const discoveryProductIds = new Set(
-      products
-        .filter(
-          (p) =>
-            p.isDiscoverySet ||
-            p.slug.toLowerCase().startsWith("discovery-set") ||
-            p.name.trim().toLowerCase() === "discovery set"
-        )
-        .map((p) => p.id)
-    );
+    const productById = new Map(products.map((p) => [p.id, p]));
     const eligibleSubtotal = cart.reduce((sum, item) => {
+      const prod = productById.get(item.productId);
       const isDiscSet =
-        discoveryProductIds.has(item.productId) ||
+        Boolean(prod?.isDiscoverySet) ||
         item.slug.toLowerCase().startsWith("discovery-set") ||
         item.productName.trim().toLowerCase() === "discovery set";
-      return isDiscSet ? sum : sum + item.price * item.qty;
+      const isPerfumeCategory =
+        String(prod?.category ?? "").trim().toLowerCase() === "perfumes";
+      return !isDiscSet && isPerfumeCategory ? sum + item.price * item.qty : sum;
     }, 0);
     if (eligibleSubtotal <= 0) return 0;
 
-    const couponDiscount =
-      appliedCoupon && cartSubtotal >= Number(appliedCoupon.minOrder ?? 0)
-        ? appliedCoupon.type === "PERCENT"
-          ? Math.round((cartSubtotal * appliedCoupon.value) / 100)
-          : Math.min(cartSubtotal, appliedCoupon.value)
-        : 0;
+    const couponDiscount = computeCouponEligibility(
+      appliedCoupon,
+      cart,
+      products
+    ).discountAmount;
     const remainingTotal = Math.max(0, cartSubtotal - couponDiscount);
     const val = Math.max(0, Number(settings.discoveryRewardValue ?? 499));
     const rawReward =
@@ -466,6 +473,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({
             code: code.trim().toUpperCase(),
             subtotal: cartSubtotal,
+            items: cart.map((c) => ({
+              variantId: c.variantId,
+              productId: c.productId,
+              qty: c.qty,
+            })),
           }),
         }
       );
@@ -736,6 +748,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         loading,
         products,
         banners,
+        coupons,
         settings,
         orders,
         cart,

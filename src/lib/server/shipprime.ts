@@ -238,11 +238,9 @@ export function computeParcelSpec(
 
   let weightGrams = defaults.defaultWeightGrams;
   if (hasAnyExplicit) {
-    const fallbackPerUnit = Math.min(defaults.defaultWeightGrams, 250);
-    weightGrams = explicitGrams + unsetQty * fallbackPerUnit;
+    weightGrams = explicitGrams + unsetQty * defaults.defaultWeightGrams;
   } else if (totalQty > 1) {
-    const extraPerUnit = Math.min(Math.round(defaults.defaultWeightGrams * 0.5), 250);
-    weightGrams = defaults.defaultWeightGrams + (totalQty - 1) * extraPerUnit;
+    weightGrams = defaults.defaultWeightGrams * totalQty;
   }
 
   const finalGrams = Math.max(50, Math.round(weightGrams));
@@ -624,7 +622,7 @@ export async function createShipprimeOrderForOrder(
       )
     : 0;
 
-  const payload: Record<string, unknown> = {
+  const basePayload: Record<string, unknown> = {
     clientReferenceId: String(order.orderNo).slice(0, 64),
     paymentMethod: isCodOrder ? "COD" : "PREPAID",
     ...(isCodOrder ? { collectibleAmount } : {}),
@@ -652,19 +650,58 @@ export async function createShipprimeOrderForOrder(
     },
   };
 
+  const fullPayload: Record<string, unknown> = {
+    ...basePayload,
+    weight: Number((weightGrams / 1000).toFixed(3)),
+    length: computed.lengthCm,
+    breadth: computed.breadthCm,
+    height: computed.heightCm,
+    lengthCm: computed.lengthCm,
+    breadthCm: computed.breadthCm,
+    heightCm: computed.heightCm,
+  };
+
+  const cmOnlyPayload: Record<string, unknown> = {
+    ...basePayload,
+    lengthCm: computed.lengthCm,
+    breadthCm: computed.breadthCm,
+    heightCm: computed.heightCm,
+  };
+
+  type ForwardRes = {
+    status?: string;
+    awb?: string;
+    courier?: string;
+    orderId?: number;
+    labelUrl?: string;
+    orderStatus?: string;
+    clientReferenceId?: string;
+  };
+
+  const sendForward = async (): Promise<ForwardRes> => {
+    for (const candidate of [fullPayload, cmOnlyPayload, basePayload]) {
+      try {
+        return await shipprimeRequest<ForwardRes>("/v1/forward", {
+          method: "POST",
+          body: JSON.stringify(candidate),
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.toLowerCase() : "";
+        const isSchemaFieldErr =
+          msg.includes("unrecognized") ||
+          msg.includes("should not exist") ||
+          msg.includes("unknown") ||
+          msg.includes("additional");
+        if (!isSchemaFieldErr || candidate === basePayload) {
+          throw err;
+        }
+      }
+    }
+    throw new Error("ShipPrime order creation failed");
+  };
+
   try {
-    const res = await shipprimeRequest<{
-      status?: string;
-      awb?: string;
-      courier?: string;
-      orderId?: number;
-      labelUrl?: string;
-      orderStatus?: string;
-      clientReferenceId?: string;
-    }>("/v1/forward", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    const res = await sendForward();
 
     const isPacked = Boolean(res.awb);
     const nextOrderStatus =

@@ -3,9 +3,10 @@ import { getSupabaseAdmin } from "@/lib/server/supabase";
 
 export async function POST(req: NextRequest) {
   try {
-    const { code, subtotal } = (await req.json()) as {
+    const { code, subtotal, items } = (await req.json()) as {
       code?: string;
       subtotal?: number;
+      items?: Array<{ variantId?: string; productId?: string; qty: number }>;
     };
     const cleanCode = (code ?? "").trim().toUpperCase();
     if (!cleanCode) {
@@ -35,20 +36,85 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    const orderSub = Number(subtotal ?? 0);
-    if (orderSub < Number(coupon.minOrder ?? 0)) {
+
+    const applicableCategories = Array.isArray(coupon.applicableCategories)
+      ? (coupon.applicableCategories as string[])
+          .map((c) => String(c ?? "").trim())
+          .filter(Boolean)
+      : [];
+    const allowedCatsLower = new Set(
+      applicableCategories.map((c) => c.toLowerCase())
+    );
+
+    let eligibleSubtotal = Number(subtotal ?? 0);
+
+    if (Array.isArray(items) && items.length > 0) {
+      const variantIds = Array.from(
+        new Set(items.map((i) => i.variantId).filter(Boolean) as string[])
+      );
+      if (variantIds.length > 0) {
+        const { data: variants } = await sb
+          .from("Variant")
+          .select("id, pricePaise, product:Product(category)")
+          .in("id", variantIds);
+        const variantMap = new Map(
+          (variants ?? []).map((v) => [v.id as string, v])
+        );
+
+        eligibleSubtotal = 0;
+        for (const item of items) {
+          if (!item.variantId) continue;
+          const v = variantMap.get(item.variantId);
+          if (!v) continue;
+          const prod = (Array.isArray(v.product) ? v.product[0] : v.product) as
+            | { category?: string }
+            | undefined;
+          const catLower = String(prod?.category ?? "")
+            .trim()
+            .toLowerCase();
+          if (allowedCatsLower.size === 0 || allowedCatsLower.has(catLower)) {
+            const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
+            eligibleSubtotal += Math.round(Number(v.pricePaise ?? 0) / 100) * qty;
+          }
+        }
+      }
+    }
+
+    if (allowedCatsLower.size > 0 && eligibleSubtotal <= 0) {
       return NextResponse.json(
-        { message: `Minimum order of ₹${coupon.minOrder} required for ${cleanCode}` },
+        {
+          message: `Coupon ${cleanCode} is valid only on: ${applicableCategories.join(", ")}`,
+        },
+        { status: 400 }
+      );
+    }
+
+    if (eligibleSubtotal < Number(coupon.minOrder ?? 0)) {
+      return NextResponse.json(
+        {
+          message:
+            allowedCatsLower.size > 0
+              ? `Minimum ₹${coupon.minOrder} of ${applicableCategories.join(" / ")} required for ${cleanCode}`
+              : `Minimum order of ₹${coupon.minOrder} required for ${cleanCode}`,
+        },
         { status: 400 }
       );
     }
 
     const discountAmount =
       coupon.type === "PERCENT"
-        ? Math.round((orderSub * Number(coupon.value)) / 100)
-        : Math.min(orderSub, Number(coupon.value));
+        ? Math.round((eligibleSubtotal * Number(coupon.value)) / 100)
+        : Math.min(eligibleSubtotal, Number(coupon.value));
 
-    return NextResponse.json({ valid: true, coupon, discountAmount });
+    return NextResponse.json({
+      valid: true,
+      coupon: {
+        ...coupon,
+        applicableCategories,
+      },
+      discountAmount,
+      eligibleSubtotal,
+    });
   } catch (err) {
     return NextResponse.json(
       { message: err instanceof Error ? err.message : "Failed to validate coupon" },
@@ -56,4 +122,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

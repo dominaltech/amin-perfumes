@@ -4,10 +4,12 @@ import React, { use, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
   Heart,
   Minus,
   Plus,
@@ -15,10 +17,12 @@ import {
   ShoppingBag,
   Sparkles,
   Star,
+  Tag,
   Truck,
   Wind,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
+import { doesCouponMatchCategory } from "@/lib/coupon";
 import { formatINR } from "@/lib/format";
 import { ProductCard } from "@/components/store/ProductCard";
 import { ProductReviewsSection } from "@/components/store/ProductReviewsSection";
@@ -33,6 +37,7 @@ export default function ProductDetailPage({
   const {
     loading,
     products,
+    coupons,
     settings,
     addToCart,
     activeCustomer,
@@ -40,6 +45,7 @@ export default function ProductDetailPage({
     wishlistIds,
     toggleWishlist,
     discoveryRewardEligible,
+    showToast,
   } = useAppState();
 
   const product = products.find((p) => p.slug === slug) ?? null;
@@ -53,6 +59,7 @@ export default function ProductDetailPage({
   const [qty, setQty] = useState(1);
   const [pincode, setPincode] = useState("");
   const [pincodeStatus, setPincodeStatus] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   if (!product) {
@@ -329,15 +336,101 @@ export default function ProductDetailPage({
                     Free Delivery Across India
                   </span>
                 )}
-                {discoveryRewardEligible && !product.isDiscoverySet && (
-                  <span className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">
-                    {settings.discoveryRewardType === "PERCENT"
-                      ? `${settings.discoveryRewardValue ?? 499}%`
-                      : formatINR(Number(settings.discoveryRewardValue ?? 499))}{" "}
-                    Discovery Set Credit Unlocked at Checkout
-                  </span>
-                )}
+                {discoveryRewardEligible &&
+                  !product.isDiscoverySet &&
+                  String(product.category ?? "").trim().toLowerCase() ===
+                    "perfumes" && (
+                    <span className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">
+                      {settings.discoveryRewardType === "PERCENT"
+                        ? `${settings.discoveryRewardValue ?? 499}%`
+                        : formatINR(Number(settings.discoveryRewardValue ?? 499))}{" "}
+                      Discovery Set Perfume Credit Unlocked (Valid 30 days)
+                    </span>
+                  )}
               </div>
+
+              {(() => {
+                const eligibleCoupons = coupons.filter(
+                  (cp) =>
+                    cp.isActive &&
+                    new Date(cp.expiryDate).getTime() >= Date.now() &&
+                    doesCouponMatchCategory(cp, product.category)
+                );
+                if (eligibleCoupons.length === 0) return null;
+                return (
+                  <div className="mt-3 space-y-2">
+                    <p className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.16em] text-[#8C705F]">
+                      <Tag className="h-3.5 w-3.5 text-[#B88933]" /> Available Offers
+                    </p>
+                    <div className="space-y-1.5">
+                      {eligibleCoupons.map((cp) => {
+                        const isCopied = copiedCode === cp.code;
+                        const benefit =
+                          cp.type === "PERCENT"
+                            ? `${cp.value}% OFF`
+                            : `FLAT ${formatINR(cp.value)} OFF`;
+                        const minText =
+                          Number(cp.minOrder ?? 0) > 0
+                            ? `Min order ${formatINR(cp.minOrder)}`
+                            : "No min order";
+                        return (
+                          <div
+                            key={cp.id}
+                            className="flex items-center justify-between gap-3 rounded border border-dashed border-[#C5A059] bg-[#FAF6F0] px-3 py-2 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-mono font-bold text-[#141414]">
+                                  {cp.code}
+                                </span>
+                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                                  {benefit}
+                                </span>
+                                <span className="text-[11px] text-neutral-500">
+                                  • {minText}
+                                </span>
+                              </div>
+                              {cp.description && (
+                                <p className="mt-0.5 truncate text-[11px] text-neutral-600">
+                                  {cp.description}
+                                </p>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                  void navigator.clipboard.writeText(cp.code);
+                                }
+                                setCopiedCode(cp.code);
+                                showToast(`Copied coupon ${cp.code}`);
+                                window.setTimeout(() => {
+                                  setCopiedCode((prev) =>
+                                    prev === cp.code ? null : prev
+                                  );
+                                }, 2000);
+                              }}
+                              className="inline-flex shrink-0 items-center gap-1 rounded border border-[#141414] bg-white px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#141414] hover:bg-[#141414] hover:text-white transition-colors"
+                            >
+                              {isCopied ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                  Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  Copy
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* ML Variant Display / Selector */}

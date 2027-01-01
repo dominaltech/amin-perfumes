@@ -73,3 +73,4 @@ SET "failedAttempts" = 0,
 WHERE "failedAttempts" <> 0 OR "lockedUntil" IS NOT NULL;
 
 NOTIFY pgrst, 'reload schema';
+

@@ -15,11 +15,13 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Tag,
   Trash2,
   Truck,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { storeFetch } from "@/lib/api";
+import { computeCouponEligibility } from "@/lib/coupon";
 import { formatINR, normalizeIndianPhoneInput } from "@/lib/format";
 import { Address } from "@/lib/types";
 
@@ -74,6 +76,8 @@ export default function CheckoutPage() {
     cart,
     cartSubtotal,
     appliedCoupon,
+    applyCouponCode,
+    clearCoupon,
     settings,
     discoveryRewardAmount,
     activeCustomer,
@@ -111,6 +115,8 @@ export default function CheckoutPage() {
   const [committedNewPin, setCommittedNewPin] = useState("");
   const [stateEditedPin, setStateEditedPin] = useState<string | null>(null);
   const [savingPin, setSavingPin] = useState(false);
+  const [couponInput, setCouponInput] = useState("");
+  const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
   const [magicPhase, setMagicPhase] = useState<"idle" | "shimmering" | "revealed">(
     "idle"
   );
@@ -314,14 +320,11 @@ export default function CheckoutPage() {
     }
   };
 
-  const couponEligible =
-    Boolean(appliedCoupon) &&
-    cartSubtotal >= Number(appliedCoupon?.minOrder ?? 0);
-  const discount = couponEligible
-    ? appliedCoupon!.type === "PERCENT"
-      ? Math.round((cartSubtotal * appliedCoupon!.value) / 100)
-      : Math.min(cartSubtotal, appliedCoupon!.value)
-    : 0;
+  const discount = computeCouponEligibility(
+    appliedCoupon,
+    cart,
+    products
+  ).discountAmount;
 
   const activePincode = pincode.replace(/\D/g, "").slice(0, 6);
   const effectivePincode = committedNewPin;
@@ -1133,7 +1136,73 @@ export default function CheckoutPage() {
               ))}
             </div>
 
-            <div className="mt-5 space-y-2 border-t border-[#E8E2D7] pt-4 text-xs">
+            <div className="mt-4 border-t border-[#E8E2D7] pt-4">
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <Tag className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#B88933]" />
+                  <input
+                    type="text"
+                    readOnly={Boolean(appliedCoupon)}
+                    value={appliedCoupon ? appliedCoupon.code : couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (!appliedCoupon && couponInput.trim()) {
+                          void applyCouponCode(couponInput).then((res) =>
+                            setCouponFeedback(res.message)
+                          );
+                        }
+                      }
+                    }}
+                    placeholder="Have a coupon code?"
+                    className={`w-full border border-[#E8E2D7] py-2 pl-9 pr-3 text-xs uppercase outline-none placeholder:normal-case ${
+                      appliedCoupon
+                        ? "bg-[#FAF8F4] font-semibold text-[#654D3E]"
+                        : "bg-white focus:border-[#B88933]"
+                    }`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(appliedCoupon) || !couponInput.trim()}
+                  onClick={async () => {
+                    if (!couponInput.trim()) return;
+                    const res = await applyCouponCode(couponInput);
+                    setCouponFeedback(res.message);
+                  }}
+                  className="btn-ajmal-dark px-4 text-[11px] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {appliedCoupon ? "Applied" : "Apply"}
+                </button>
+              </div>
+              {couponFeedback && (
+                <p className="mt-1.5 text-[11px] font-medium text-[#B88933]">
+                  {couponFeedback}
+                </p>
+              )}
+              {appliedCoupon && (
+                <div className="mt-2 flex items-center justify-between bg-[#E6D6B8]/40 px-3 py-1.5 text-[11px]">
+                  <span>
+                    <strong>{appliedCoupon.code}</strong>{" "}
+                    {discount > 0 ? `(-${formatINR(discount)})` : "(Not eligible for items)"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearCoupon();
+                      setCouponInput("");
+                      setCouponFeedback(null);
+                    }}
+                    className="underline text-neutral-600"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 space-y-2 border-t border-[#E8E2D7] pt-4 text-xs">
               <div className="flex justify-between">
                 <span className="text-neutral-600">Subtotal</span>
                 <span className="font-semibold">{formatINR(cartSubtotal)}</span>
@@ -1151,7 +1220,7 @@ export default function CheckoutPage() {
                     <span>-{formatINR(effectiveDiscoveryDiscount)}</span>
                   </div>
                   <p className="mt-0.5 text-[10px] text-emerald-700">
-                    One-time discount unlocked from your Discovery Set purchase (this phone number).
+                    One-time Perfume credit unlocked from your Discovery Set purchase (valid 30 days on this phone number).
                   </p>
                 </div>
               )}
@@ -1209,14 +1278,22 @@ export default function CheckoutPage() {
                 );
                 const codEnabled =
                   settings.codEnabled !== false && codAdvance <= 0;
+                const prepaidType =
+                  settings.prepaidDiscountType === "FLAT" ? "FLAT" : "PERCENT";
                 const prepaidPct = Math.max(
                   0,
                   Number(settings.prepaidDiscountPercent ?? 0)
                 );
-                const codFee = Math.max(0, Number(settings.codExtraCharge ?? 0));
-                const prepaidDiscountAmt = Math.round(
-                  (cartSubtotal * prepaidPct) / 100
+                const prepaidFlat = Math.max(
+                  0,
+                  Number(settings.prepaidDiscountFlat ?? 0)
                 );
+                const codFee = Math.max(0, Number(settings.codExtraCharge ?? 0));
+                const rawPrepaidDiscount =
+                  prepaidType === "FLAT"
+                    ? prepaidFlat
+                    : Math.round((cartSubtotal * prepaidPct) / 100);
+                const prepaidDiscountAmt = Math.min(total, rawPrepaidDiscount);
                 const prepaidTotal = Math.max(0, total - prepaidDiscountAmt);
                 const codTotal = total + codFee;
                 const diffAmt = Math.max(0, codTotal - prepaidTotal);
@@ -1248,9 +1325,11 @@ export default function CheckoutPage() {
                               {formatINR(prepaidTotal)}
                             </span>
                           </div>
-                          {prepaidPct > 0 && (
+                          {prepaidDiscountAmt > 0 && (
                             <p className="mt-1 inline-block rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                              Save {prepaidPct}% ({formatINR(prepaidDiscountAmt)}) on Prepaid
+                              {prepaidType === "FLAT"
+                                ? `Save Flat ${formatINR(prepaidDiscountAmt)} on Prepaid`
+                                : `Save ${prepaidPct}% (${formatINR(prepaidDiscountAmt)}) on Prepaid`}
                             </p>
                           )}
                         </button>
@@ -1323,14 +1402,19 @@ export default function CheckoutPage() {
                     Math.max(
                       0,
                       total -
-                      Math.round(
-                        (cartSubtotal *
-                          Math.max(
-                            0,
-                            Number(settings.prepaidDiscountPercent ?? 0)
-                          )) /
-                        100
-                      )
+                        Math.min(
+                          total,
+                          settings.prepaidDiscountType === "FLAT"
+                            ? Math.max(0, Number(settings.prepaidDiscountFlat ?? 0))
+                            : Math.round(
+                                (cartSubtotal *
+                                  Math.max(
+                                    0,
+                                    Number(settings.prepaidDiscountPercent ?? 0)
+                                  )) /
+                                  100
+                              )
+                        )
                     )
                   )} Now`}
             </button>

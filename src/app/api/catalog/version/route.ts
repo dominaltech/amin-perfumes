@@ -20,11 +20,11 @@ export async function GET(req: NextRequest) {
     const clientIv = req.nextUrl.searchParams.get("iv") || "";
     const clientCv = req.nextUrl.searchParams.get("cv") || "";
 
-    const [{ data: prods }, { data: bans }, { data: settings }] =
+    const [{ data: prods }, { data: bans }, { data: settings }, { data: coupons }] =
       await Promise.all([
         sb
           .from("Product")
-          .select("id, updatedAt, images, variants:Variant(id, pricePaise, mrpPaise, stock, updatedAt)")
+          .select("id, updatedAt, images, showOnWebsite, variants:Variant(id, pricePaise, mrpPaise, stock, updatedAt)")
           .eq("isActive", true)
           .order("id", { ascending: true }),
         sb
@@ -39,6 +39,11 @@ export async function GET(req: NextRequest) {
           .select("*")
           .eq("id", "default")
           .maybeSingle(),
+        sb
+          .from("Coupon")
+          .select("id, code, type, value, minOrder, expiryDate, isActive, applicableCategories")
+          .eq("isActive", true)
+          .order("id", { ascending: true }),
       ]);
 
     const urlSet = new Set<string>();
@@ -89,7 +94,12 @@ export async function GET(req: NextRequest) {
           .join(";")
         : "";
       imageSigParts.push(`p:${p.id}:${imgs.join(",")}`);
-      dataSigParts.push(`p:${p.id}:${p.updatedAt ?? ""}:${imgs.join(",")}:${vars}`);
+      dataSigParts.push(`p:${p.id}:${(p as { showOnWebsite?: boolean }).showOnWebsite ?? true}:${p.updatedAt ?? ""}:${imgs.join(",")}:${vars}`);
+    }
+    for (const cp of coupons ?? []) {
+      dataSigParts.push(
+        `cp:${cp.id}:${cp.code}:${cp.type}:${cp.value}:${cp.minOrder}:${cp.expiryDate}:${JSON.stringify((cp as { applicableCategories?: unknown }).applicableCategories ?? [])}`
+      );
     }
 
     const iv = fnv1aHex(imageSigParts.join("|"));

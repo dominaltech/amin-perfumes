@@ -104,6 +104,15 @@ export async function POST(req: NextRequest) {
       action: "LOGIN",
     });
 
+    const unlockedAtRaw = customer.discoveryRewardUnlockedAt
+      ? String(customer.discoveryRewardUnlockedAt)
+      : null;
+    const unlockedAtMs = unlockedAtRaw ? new Date(unlockedAtRaw).getTime() : NaN;
+    const expiresAt = Number.isFinite(unlockedAtMs)
+      ? new Date(unlockedAtMs + 30 * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+    const rewardExpired = expiresAt ? Date.now() > Date.parse(expiresAt) : false;
+
     const tokens = issueCustomerTokens(customer.id);
     return NextResponse.json({
       ...tokens,
@@ -118,8 +127,11 @@ export async function POST(req: NextRequest) {
         onlineOrdersCount: 0,
         offlineBillsCount: 0,
         totalSpend: 0,
-        discoveryRewardUnlocked: Boolean(customer.discoveryRewardUnlocked),
+        discoveryRewardUnlocked:
+          Boolean(customer.discoveryRewardUnlocked) && !rewardExpired,
         discoveryRewardRedeemed: Boolean(customer.discoveryRewardRedeemed),
+        discoveryRewardUnlockedAt: unlockedAtRaw,
+        discoveryRewardExpiresAt: expiresAt,
       },
     });
   } catch (err) {

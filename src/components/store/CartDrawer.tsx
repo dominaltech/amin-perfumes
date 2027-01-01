@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingBag, Tag, Trash2, Truck, X } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
+import { computeCouponEligibility } from "@/lib/coupon";
 import { formatINR } from "@/lib/format";
 
 export function CartDrawer() {
@@ -45,14 +46,11 @@ export function CartDrawer() {
 
   if (!cartDrawerOpen) return null;
 
-  const couponEligible =
-    Boolean(appliedCoupon) &&
-    cartSubtotal >= Number(appliedCoupon?.minOrder ?? 0);
-  const discountAmount = couponEligible
-    ? appliedCoupon!.type === "PERCENT"
-      ? Math.round((cartSubtotal * appliedCoupon!.value) / 100)
-      : Math.min(cartSubtotal, appliedCoupon!.value)
-    : 0;
+  const {
+    eligible: couponEligible,
+    discountAmount,
+    reason: couponReason,
+  } = computeCouponEligibility(appliedCoupon, cart, products);
   const grandTotal = Math.max(0, cartSubtotal - discountAmount - discoveryRewardAmount);
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
@@ -239,10 +237,22 @@ export function CartDrawer() {
                 </button>
               </div>
             ) : appliedCoupon ? (
-              <p className="mb-2 text-[11px] text-amber-700">
-                Add {formatINR(Math.max(0, Number(appliedCoupon.minOrder ?? 0) - cartSubtotal))} more for coupon{" "}
-                <strong>{appliedCoupon.code}</strong>
-              </p>
+              <div className="mb-2 flex items-center justify-between bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
+                <span>
+                  {couponReason || `Coupon ${appliedCoupon.code} not applicable`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearCoupon();
+                    setCouponInput("");
+                    setCouponMsg(null);
+                  }}
+                  className="ml-2 shrink-0 underline"
+                >
+                  Remove
+                </button>
+              </div>
             ) : null}
 
             <div className="space-y-1.5 text-xs text-neutral-600">
