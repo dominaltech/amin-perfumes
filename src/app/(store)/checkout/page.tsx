@@ -320,11 +320,15 @@ export default function CheckoutPage() {
     }
   };
 
-  const discount = computeCouponEligibility(
+  const couponEligibility = computeCouponEligibility(
     appliedCoupon,
     cart,
     products
-  ).discountAmount;
+  );
+  const discount = couponEligibility.discountAmount;
+  const eligibleCouponCode = couponEligibility.eligible
+    ? appliedCoupon?.code
+    : undefined;
 
   const activePincode = pincode.replace(/\D/g, "").slice(0, 6);
   const effectivePincode = committedNewPin;
@@ -333,7 +337,7 @@ export default function CheckoutPage() {
   const cartSignature = cart.map((c) => `${c.variantId}:${c.qty}`).join(",");
   const quoteKey =
     cartSignature && /^\d{6}$/.test(effectivePincode)
-      ? `${effectivePincode}|${activeStateToValidate}|${appliedCoupon?.code ?? ""}|${activeCustomer?.id ?? ""}|${cartSignature}`
+      ? `${effectivePincode}|${activeStateToValidate}|${eligibleCouponCode ?? ""}|${activeCustomer?.id ?? ""}|${cartSignature}`
       : "";
 
   useEffect(() => {
@@ -357,7 +361,7 @@ export default function CheckoutPage() {
           body: JSON.stringify({
             pincode: effectivePincode,
             ...(activeStateToValidate ? { state: activeStateToValidate } : {}),
-            couponCode: appliedCoupon?.code,
+            couponCode: eligibleCouponCode,
             items: itemsPayload,
           }),
         },
@@ -383,7 +387,7 @@ export default function CheckoutPage() {
     quoteKey,
     effectivePincode,
     activeStateToValidate,
-    appliedCoupon?.code,
+    eligibleCouponCode,
     cartSignature,
   ]);
 
@@ -1468,7 +1472,7 @@ export default function CheckoutPage() {
                             variantId: c.variantId,
                             qty: c.qty,
                           })),
-                          couponCode: appliedCoupon?.code,
+                          couponCode: eligibleCouponCode,
                           address: chosen,
                         }),
                       },

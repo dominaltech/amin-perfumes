@@ -629,6 +629,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     address,
   }) => {
     const cleanPhone = customerPhone.replace(/\D/g, "").slice(-10);
+    const eligibleCouponCode = computeCouponEligibility(
+      appliedCoupon,
+      cart,
+      products
+    ).eligible
+      ? appliedCoupon?.code
+      : undefined;
     const res = await storeFetch<{
       orderId: string;
       cfOrderId?: string;
@@ -642,7 +649,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({
         customerName: customerName.trim(),
         customerPhone: cleanPhone,
-        couponCode: appliedCoupon?.code,
+        couponCode: eligibleCouponCode,
         address: {
           id: address.id,
           label: address.label,

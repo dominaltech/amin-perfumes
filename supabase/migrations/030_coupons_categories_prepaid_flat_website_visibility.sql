@@ -21,3 +21,4 @@ SET "showOnWebsite" = COALESCE("isActive", true)
 WHERE "showOnWebsite" IS DISTINCT FROM COALESCE("isActive", true);
 
 NOTIFY pgrst, 'reload schema';
+
