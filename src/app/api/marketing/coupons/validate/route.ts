@@ -42,9 +42,17 @@ export async function POST(req: NextRequest) {
           .map((c) => String(c ?? "").trim())
           .filter(Boolean)
       : [];
+    const applicableProductIds = Array.isArray(coupon.applicableProductIds)
+      ? (coupon.applicableProductIds as string[])
+          .map((id) => String(id ?? "").trim())
+          .filter(Boolean)
+      : [];
+
     const allowedCatsLower = new Set(
       applicableCategories.map((c) => c.toLowerCase())
     );
+    const allowedProdIds = new Set(applicableProductIds);
+    const isRestricted = allowedCatsLower.size > 0 || allowedProdIds.size > 0;
 
     let eligibleSubtotal = Number(subtotal ?? 0);
 
@@ -55,7 +63,7 @@ export async function POST(req: NextRequest) {
       if (variantIds.length > 0) {
         const { data: variants } = await sb
           .from("Variant")
-          .select("id, pricePaise, product:Product(category)")
+          .select("id, productId, pricePaise, product:Product(id, category)")
           .in("id", variantIds);
         const variantMap = new Map(
           (variants ?? []).map((v) => [v.id as string, v])
@@ -67,12 +75,16 @@ export async function POST(req: NextRequest) {
           const v = variantMap.get(item.variantId);
           if (!v) continue;
           const prod = (Array.isArray(v.product) ? v.product[0] : v.product) as
-            | { category?: string }
+            | { id?: string; category?: string }
             | undefined;
+          const prodId = String(v.productId ?? prod?.id ?? "");
           const catLower = String(prod?.category ?? "")
             .trim()
             .toLowerCase();
-          if (allowedCatsLower.size === 0 || allowedCatsLower.has(catLower)) {
+          const matchesProduct = Boolean(prodId && allowedProdIds.has(prodId));
+          const matchesCategory = Boolean(catLower && allowedCatsLower.has(catLower));
+
+          if (!isRestricted || matchesProduct || matchesCategory) {
             const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
             eligibleSubtotal += Math.round(Number(v.pricePaise ?? 0) / 100) * qty;
           }
@@ -80,10 +92,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (allowedCatsLower.size > 0 && eligibleSubtotal <= 0) {
+    if (isRestricted && eligibleSubtotal <= 0) {
+      const targetLabel =
+        applicableCategories.length > 0 && applicableProductIds.length > 0
+          ? `selected products or ${applicableCategories.join(", ")}`
+          : applicableCategories.length > 0
+          ? applicableCategories.join(", ")
+          : "selected products only";
       return NextResponse.json(
         {
-          message: `Coupon ${cleanCode} is valid only on: ${applicableCategories.join(", ")}`,
+          message: `Coupon ${cleanCode} is valid only on: ${targetLabel}`,
         },
         { status: 400 }
       );
@@ -92,10 +110,9 @@ export async function POST(req: NextRequest) {
     if (eligibleSubtotal < Number(coupon.minOrder ?? 0)) {
       return NextResponse.json(
         {
-          message:
-            allowedCatsLower.size > 0
-              ? `Minimum ₹${coupon.minOrder} of ${applicableCategories.join(" / ")} required for ${cleanCode}`
-              : `Minimum order of ₹${coupon.minOrder} required for ${cleanCode}`,
+          message: isRestricted
+            ? `Minimum ₹${coupon.minOrder} of eligible items required for ${cleanCode}`
+            : `Minimum order of ₹${coupon.minOrder} required for ${cleanCode}`,
         },
         { status: 400 }
       );
@@ -111,6 +128,7 @@ export async function POST(req: NextRequest) {
       coupon: {
         ...coupon,
         applicableCategories,
+        applicableProductIds,
       },
       discountAmount,
       eligibleSubtotal,

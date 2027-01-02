@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
         couponDiscount: paiseToRupees(quote.couponDiscountPaise),
         discoveryDiscount: paiseToRupees(quote.discoveryDiscountPaise),
         discoveryRewardApplied: quote.discoveryRewardApplied,
-        deliveryCharge: 0,
+        deliveryCharge: paiseToRupees(quote.deliveryPaise),
         total: paiseToRupees(quote.totalPaise),
         minDays: quote.shippingQuote.minDays,
         maxDays: quote.shippingQuote.maxDays,

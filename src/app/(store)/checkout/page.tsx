@@ -22,6 +22,7 @@ import {
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { storeFetch } from "@/lib/api";
 import { computeCouponEligibility } from "@/lib/coupon";
+import { computeUniversalDelivery } from "@/lib/delivery";
 import { formatINR, normalizeIndianPhoneInput } from "@/lib/format";
 import { Address } from "@/lib/types";
 
@@ -478,7 +479,17 @@ export default function CheckoutPage() {
     liveQuote?.discoveryDiscount != null
       ? liveQuote.discoveryDiscount
       : discoveryRewardAmount;
-  const total = Math.max(0, cartSubtotal - discount - effectiveDiscoveryDiscount);
+  const delivery = computeUniversalDelivery(cartSubtotal, settings);
+  const deliveryCharge =
+    liveQuote?.deliveryCharge != null
+      ? Math.max(0, liveQuote.deliveryCharge)
+      : delivery.charge;
+  const isDeliveryFree = deliveryCharge <= 0;
+  const subtotalAfterDiscounts = Math.max(
+    0,
+    cartSubtotal - discount - effectiveDiscoveryDiscount
+  );
+  const total = subtotalAfterDiscounts + deliveryCharge;
   const incompleteNewPin = pincode.length > 0 && pincode.length < 6;
   const pinPendingSave =
     /^\d{6}$/.test(activePincode) && committedNewPin !== activePincode;
@@ -1230,28 +1241,33 @@ export default function CheckoutPage() {
               )}
               <div className="flex justify-between items-center">
                 <span className="text-neutral-600">Delivery Across India</span>
-                <span className="font-semibold text-emerald-700">
+                <span className="font-semibold">
                   {quoteLoading ? (
                     <span className="inline-flex items-center gap-1 text-neutral-500">
                       <Loader2 className="h-3 w-3 animate-spin" /> Checking...
                     </span>
                   ) : incompleteNewPin || pincodeUnserviceable ? (
                     <span className="text-red-600">Invalid Pincode</span>
+                  ) : isDeliveryFree ? (
+                    <span className="text-emerald-700">FREE</span>
                   ) : (
-                    "FREE"
+                    <span className="text-[#141414]">
+                      {formatINR(deliveryCharge)}
+                    </span>
                   )}
                 </span>
               </div>
-              {cart.some((item) =>
-                Boolean(
-                  products.find((p) => p.id === item.productId)?.showFreeDelivery
-                )
-              ) && (
-                <div className="flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
+              {isDeliveryFree ? (
+                <div className="flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-emerald-700">
                   <Truck className="h-3.5 w-3.5 text-[#B88933]" />
                   Free Delivery Across India
                 </div>
-              )}
+              ) : delivery.remainingForFree > 0 ? (
+                <div className="flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-[#FAF6F0] px-3 py-2 text-[11px] font-medium text-[#654D3E]">
+                  <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                  Add <strong>{formatINR(delivery.remainingForFree)}</strong> more for Free Delivery
+                </div>
+              ) : null}
               {liveQuote?.serviceable &&
                 /^\d{6}$/.test(effectivePincode) &&
                 liveQuote.estimatedDelivery && (
@@ -1297,8 +1313,13 @@ export default function CheckoutPage() {
                   prepaidType === "FLAT"
                     ? prepaidFlat
                     : Math.round((cartSubtotal * prepaidPct) / 100);
-                const prepaidDiscountAmt = Math.min(total, rawPrepaidDiscount);
-                const prepaidTotal = Math.max(0, total - prepaidDiscountAmt);
+                const prepaidDiscountAmt = Math.min(
+                  subtotalAfterDiscounts,
+                  rawPrepaidDiscount
+                );
+                const prepaidTotal =
+                  Math.max(0, subtotalAfterDiscounts - prepaidDiscountAmt) +
+                  deliveryCharge;
                 const codTotal = total + codFee;
                 const diffAmt = Math.max(0, codTotal - prepaidTotal);
                 const codPayNow =
@@ -1405,9 +1426,9 @@ export default function CheckoutPage() {
                   : `Pay ${formatINR(
                     Math.max(
                       0,
-                      total -
+                      subtotalAfterDiscounts -
                         Math.min(
-                          total,
+                          subtotalAfterDiscounts,
                           settings.prepaidDiscountType === "FLAT"
                             ? Math.max(0, Number(settings.prepaidDiscountFlat ?? 0))
                             : Math.round(
@@ -1419,7 +1440,7 @@ export default function CheckoutPage() {
                                   100
                               )
                         )
-                    )
+                    ) + deliveryCharge
                   )} Now`}
             </button>
 

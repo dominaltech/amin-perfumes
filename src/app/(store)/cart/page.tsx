@@ -6,12 +6,14 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Tag, Trash2, Truck } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
 import { computeCouponEligibility } from "@/lib/coupon";
+import { computeUniversalDelivery } from "@/lib/delivery";
 import { formatINR } from "@/lib/format";
 
 export default function CartPage() {
   const router = useRouter();
   const {
     products,
+    settings,
     cart,
     cartSubtotal,
     updateCartQty,
@@ -26,17 +28,17 @@ export default function CartPage() {
   const [couponCode, setCouponCode] = useState("");
   const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
 
-  const hasFreeDeliveryItem = cart.some((item) => {
-    const prod = products.find((p) => p.id === item.productId);
-    return Boolean(prod?.showFreeDelivery);
-  });
+  const delivery = computeUniversalDelivery(cartSubtotal, settings);
 
   const discount = computeCouponEligibility(
     appliedCoupon,
     cart,
     products
   ).discountAmount;
-  const total = Math.max(0, cartSubtotal - discount - discoveryRewardAmount);
+  const total = Math.max(
+    0,
+    cartSubtotal - discount - discoveryRewardAmount + delivery.charge
+  );
 
   const handleCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -217,7 +219,13 @@ export default function CartPage() {
                 )}
                 <div className="flex justify-between text-neutral-600">
                   <span>Delivery Across India</span>
-                  <span className="font-semibold text-emerald-700">FREE</span>
+                  {delivery.isFree ? (
+                    <span className="font-semibold text-emerald-700">FREE</span>
+                  ) : (
+                    <span className="font-semibold text-[#141414]">
+                      {formatINR(delivery.charge)}
+                    </span>
+                  )}
                 </div>
                 <div className="flex justify-between border-t border-[#E8E2D7] pt-3 text-base font-bold">
                   <span>Total (INR)</span>
@@ -231,12 +239,18 @@ export default function CartPage() {
                 </div>
               )}
 
-              {hasFreeDeliveryItem && (
-                <div className="mt-4 flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
-                  <Truck className="h-3.5 w-3.5 text-[#B88933]" />
-                  Free Delivery Across India
-                </div>
-              )}
+              <div className="mt-4 flex items-center justify-center gap-1.5 rounded border border-[#D9C7B2] bg-white px-3 py-2 text-[11px] font-semibold text-[#654D3E]">
+                <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                {delivery.isFree ? (
+                  <span className="text-emerald-700">
+                    Free Delivery Across India
+                  </span>
+                ) : (
+                  <span>
+                    Add {formatINR(delivery.remainingForFree)} more for Free Delivery
+                  </span>
+                )}
+              </div>
 
               <button
                 type="button"

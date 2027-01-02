@@ -20,6 +20,36 @@ export function doesCouponMatchCategory(
   return Boolean(prodCat && cats.includes(prodCat));
 }
 
+export function doesCouponMatchProduct(
+  coupon:
+    | Pick<Coupon, "applicableCategories" | "applicableProductIds">
+    | null
+    | undefined,
+  product: Pick<Product, "id" | "category"> | null | undefined
+): boolean {
+  if (!coupon || !product) return false;
+  const cats = Array.isArray(coupon.applicableCategories)
+    ? coupon.applicableCategories
+        .map((c) => String(c ?? "").trim().toLowerCase())
+        .filter(Boolean)
+    : [];
+  const prodIds = Array.isArray(coupon.applicableProductIds)
+    ? coupon.applicableProductIds
+        .map((id) => String(id ?? "").trim())
+        .filter(Boolean)
+    : [];
+
+  // Neither categories nor products selected => valid everywhere
+  if (cats.length === 0 && prodIds.length === 0) return true;
+
+  if (prodIds.length > 0 && prodIds.includes(product.id)) return true;
+
+  const prodCat = String(product.category ?? "").trim().toLowerCase();
+  if (cats.length > 0 && prodCat && cats.includes(prodCat)) return true;
+
+  return false;
+}
+
 export function computeCouponEligibility(
   coupon: Coupon | null | undefined,
   cart: CouponCartItem[],
@@ -34,28 +64,38 @@ export function computeCouponEligibility(
     return { eligible: false, discountAmount: 0, eligibleSubtotal: 0 };
   }
 
-  const productCatMap = new Map(
-    products.map((p) => [p.id, String(p.category ?? "").trim()])
-  );
-
+  const productMap = new Map(products.map((p) => [p.id, p]));
   const cats = Array.isArray(coupon.applicableCategories)
     ? coupon.applicableCategories.map((c) => String(c ?? "").trim()).filter(Boolean)
     : [];
+  const prodIds = Array.isArray(coupon.applicableProductIds)
+    ? coupon.applicableProductIds.map((id) => String(id ?? "").trim()).filter(Boolean)
+    : [];
+  const isRestricted = cats.length > 0 || prodIds.length > 0;
 
   let eligibleSubtotal = 0;
   for (const item of cart) {
-    const prodCat = productCatMap.get(item.productId) ?? "";
-    if (cats.length === 0 || doesCouponMatchCategory(coupon, prodCat)) {
+    const prod = productMap.get(item.productId) ?? {
+      id: item.productId,
+      category: "",
+    };
+    if (!isRestricted || doesCouponMatchProduct(coupon, prod)) {
       eligibleSubtotal += Number(item.price) * Number(item.qty);
     }
   }
 
-  if (cats.length > 0 && eligibleSubtotal <= 0) {
+  if (isRestricted && eligibleSubtotal <= 0) {
+    const label =
+      cats.length > 0 && prodIds.length > 0
+        ? `selected products or ${cats.join(", ")}`
+        : cats.length > 0
+        ? cats.join(", ")
+        : "selected products only";
     return {
       eligible: false,
       discountAmount: 0,
       eligibleSubtotal: 0,
-      reason: `Coupon ${coupon.code} is valid only on: ${cats.join(", ")}`,
+      reason: `Coupon ${coupon.code} is valid only on: ${label}`,
     };
   }
 
@@ -65,10 +105,9 @@ export function computeCouponEligibility(
       eligible: false,
       discountAmount: 0,
       eligibleSubtotal,
-      reason:
-        cats.length > 0
-          ? `Add ₹${minOrder} of ${cats.join(" / ")} items to use ${coupon.code}`
-          : `Minimum order of ₹${minOrder} required for ${coupon.code}`,
+      reason: isRestricted
+        ? `Add ₹${minOrder} of eligible items to use ${coupon.code}`
+        : `Minimum order of ₹${minOrder} required for ${coupon.code}`,
     };
   }
 
@@ -83,4 +122,3 @@ export function computeCouponEligibility(
     eligibleSubtotal,
   };
 }
-

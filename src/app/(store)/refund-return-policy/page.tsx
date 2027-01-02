@@ -75,7 +75,7 @@ export default function RefundReturnPolicyPage() {
             </h2>
             <p className="mt-1.5">
               Once your return request is approved, we will arrange a reverse
-              pickup via our courier partner (ShipPrime). After the returned item
+              pickup via our courier partner. After the returned item
               is received and inspected, refunds are processed within{" "}
               <strong>5–7 business days</strong> to your original payment method
               (or via UPI/bank transfer for COD orders).

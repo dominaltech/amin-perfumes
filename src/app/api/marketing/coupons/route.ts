@@ -32,6 +32,9 @@ export async function GET() {
         applicableCategories: Array.isArray(c.applicableCategories)
           ? (c.applicableCategories as string[])
           : [],
+        applicableProductIds: Array.isArray(c.applicableProductIds)
+          ? (c.applicableProductIds as string[])
+          : [],
       }));
 
     return NextResponse.json(active, {

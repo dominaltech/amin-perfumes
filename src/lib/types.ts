@@ -230,6 +230,7 @@ export interface Coupon {
   expiryDate: string;
   isActive: boolean;
   applicableCategories?: string[];
+  applicableProductIds?: string[];
 }
 
 export interface StaffUser {

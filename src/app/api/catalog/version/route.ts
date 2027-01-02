@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
           .maybeSingle(),
         sb
           .from("Coupon")
-          .select("id, code, type, value, minOrder, expiryDate, isActive, applicableCategories")
+          .select("*")
           .eq("isActive", true)
           .order("id", { ascending: true }),
       ]);
@@ -98,7 +98,7 @@ export async function GET(req: NextRequest) {
     }
     for (const cp of coupons ?? []) {
       dataSigParts.push(
-        `cp:${cp.id}:${cp.code}:${cp.type}:${cp.value}:${cp.minOrder}:${cp.expiryDate}:${JSON.stringify((cp as { applicableCategories?: unknown }).applicableCategories ?? [])}`
+        `cp:${cp.id}:${cp.code}:${cp.type}:${cp.value}:${cp.minOrder}:${cp.expiryDate}:${JSON.stringify((cp as { applicableCategories?: unknown }).applicableCategories ?? [])}:${JSON.stringify((cp as { applicableProductIds?: unknown }).applicableProductIds ?? [])}`
       );
     }
 

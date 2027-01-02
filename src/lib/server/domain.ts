@@ -148,8 +148,8 @@ export async function getPublicSettings() {
       gstin: "27AABCA8942K1Z5",
       invoiceFooter:
         "Thank you for choosing AMIN Perfumes. Pure concentrated attars & fine EDPs crafted in small batches.",
-      deliveryCharge: 0,
-      freeDeliveryAbove: 0,
+      deliveryCharge: 99,
+      freeDeliveryAbove: 999,
       lowStockDefault: 8,
       shipprimeLiveRatesEnabled: false,
       shipprimeAutoCreateOrder: true,
@@ -207,8 +207,8 @@ export async function getPublicSettings() {
         : data.email,
     gstin: data.gstin,
     invoiceFooter: data.invoiceFooter,
-    deliveryCharge: 0,
-    freeDeliveryAbove: 0,
+    deliveryCharge: paiseToRupees(Number(data.deliveryChargePaise ?? 0)),
+    freeDeliveryAbove: paiseToRupees(Number(data.freeDeliveryPaise ?? 0)),
     lowStockDefault: data.lowStockDefault,
     shipprimeLiveRatesEnabled: false,
     shipprimeAutoCreateOrder:
@@ -401,7 +401,7 @@ export async function computeOrderQuote(
   let subtotalPaise = 0;
   let eligiblePerfumeSubtotalPaise = 0;
   let purchasedHasDiscoverySet = false;
-  const lineEntries: Array<{ category: string; linePaise: number }> = [];
+  const lineEntries: Array<{ productId: string; category: string; linePaise: number }> = [];
   const parcelInputs: Array<{
     qty: number;
     weightGrams?: number | null;
@@ -437,7 +437,11 @@ export async function computeOrderQuote(
     const linePaise = v.pricePaise * qty;
     const prodCategory = String(prod.category ?? "").trim();
     subtotalPaise += linePaise;
-    lineEntries.push({ category: prodCategory, linePaise });
+    lineEntries.push({
+      productId: String(v.productId ?? ""),
+      category: prodCategory,
+      linePaise,
+    });
     if (isDiscoverySetProduct(prod)) {
       purchasedHasDiscoverySet = true;
     } else if (prodCategory.toLowerCase() === "perfumes") {
@@ -476,26 +480,41 @@ export async function computeOrderQuote(
           .map((c) => String(c ?? "").trim())
           .filter(Boolean)
       : [];
+    const applicableProdIds = Array.isArray(coupon.applicableProductIds)
+      ? (coupon.applicableProductIds as string[])
+          .map((id) => String(id ?? "").trim())
+          .filter(Boolean)
+      : [];
     const allowedCatsLower = new Set(
       applicableCats.map((c) => c.toLowerCase())
     );
-    const eligibleCouponSubtotalPaise =
-      allowedCatsLower.size === 0
-        ? subtotalPaise
-        : lineEntries
-            .filter((le) => allowedCatsLower.has(le.category.toLowerCase()))
-            .reduce((sum, le) => sum + le.linePaise, 0);
+    const allowedProdIds = new Set(applicableProdIds);
+    const isRestricted = allowedCatsLower.size > 0 || allowedProdIds.size > 0;
 
-    if (allowedCatsLower.size > 0 && eligibleCouponSubtotalPaise <= 0) {
-      throw new Error(
-        `Coupon ${code} is valid only on: ${applicableCats.join(", ")}`
-      );
+    const eligibleCouponSubtotalPaise = !isRestricted
+      ? subtotalPaise
+      : lineEntries
+          .filter(
+            (le) =>
+              allowedProdIds.has(le.productId) ||
+              allowedCatsLower.has(le.category.toLowerCase())
+          )
+          .reduce((sum, le) => sum + le.linePaise, 0);
+
+    if (isRestricted && eligibleCouponSubtotalPaise <= 0) {
+      const targetLabel =
+        applicableCats.length > 0 && applicableProdIds.length > 0
+          ? `selected products or ${applicableCats.join(", ")}`
+          : applicableCats.length > 0
+          ? applicableCats.join(", ")
+          : "selected products only";
+      throw new Error(`Coupon ${code} is valid only on: ${targetLabel}`);
     }
 
     if (eligibleCouponSubtotalPaise < rupeesToPaise(coupon.minOrder)) {
       throw new Error(
-        allowedCatsLower.size > 0
-          ? `Minimum ₹${coupon.minOrder} of ${applicableCats.join(" / ")} required for ${code}`
+        isRestricted
+          ? `Minimum ₹${coupon.minOrder} of eligible items required for ${code}`
           : `Minimum order of ₹${coupon.minOrder} required for ${code}`
       );
     }
@@ -592,18 +611,30 @@ export async function computeOrderQuote(
   const afterDiscount = Math.max(0, subtotalPaise - discountPaise);
 
   const cleanPin = (options?.pincode ?? "").replace(/\D/g, "").slice(0, 6);
-  const deliveryPaise = 0;
+  const baseDeliveryPaise = Math.max(
+    0,
+    Number(rawSettings?.deliveryChargePaise ?? 0)
+  );
+  const freeThresholdPaise = Math.max(
+    0,
+    Number(rawSettings?.freeDeliveryPaise ?? 0)
+  );
+  const isFreeDelivery =
+    baseDeliveryPaise <= 0 ||
+    (freeThresholdPaise > 0 && subtotalPaise >= freeThresholdPaise);
+  const deliveryPaise = isFreeDelivery ? 0 : baseDeliveryPaise;
+  const deliveryRupees = paiseToRupees(deliveryPaise);
 
   let shippingQuote: ShippingQuoteDetails = {
     serviceable: true,
-    deliveryRupees: 0,
+    deliveryRupees,
     courierName: null,
     zone: null,
     minDays: null,
     maxDays: null,
     estimatedDelivery: null,
     rates: [],
-    source: "free_delivery_india",
+    source: isFreeDelivery ? "free_threshold" : "static",
     parcel,
   };
 
@@ -626,7 +657,7 @@ export async function computeOrderQuote(
       const estText = formatExpectedDeliveryText(svc.minDays, svc.maxDays);
       shippingQuote = {
         serviceable: true,
-        deliveryRupees: 0,
+        deliveryRupees,
         courierName: svc.selectedRate?.courier ?? "Standard Delivery",
         zone: svc.zone || null,
         minDays: svc.minDays,
@@ -635,7 +666,7 @@ export async function computeOrderQuote(
         pinCity: svc.pinCity ?? null,
         pinState: svc.pinState ?? null,
         rates: svc.rates,
-        source: "free_delivery_india",
+        source: isFreeDelivery ? "free_threshold" : "static",
         parcel,
       };
     } catch (svcErr) {

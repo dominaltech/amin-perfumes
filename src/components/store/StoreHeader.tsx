@@ -164,14 +164,30 @@ export function StoreHeader() {
   const [searchQuery, setSearchQuery] = useState("");
   const [megaOpen, setMegaOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const announcementSlides = useMemo(() => {
+    const dc = Math.max(0, Number(settings.deliveryCharge ?? 0));
+    const thr = Math.max(0, Number(settings.freeDeliveryAbove ?? 0));
+    const deliveryText =
+      dc <= 0
+        ? "Free Delivery Across India on All Orders"
+        : thr > 0
+        ? `Free Delivery Across India on Orders ₹${thr}+`
+        : `Pan-India Express Delivery — Flat ₹${dc}`;
+    return [
+      ANNOUNCEMENT_SLIDES[0],
+      { text: deliveryText, href: "/products" },
+      ANNOUNCEMENT_SLIDES[2],
+    ];
+  }, [settings.deliveryCharge, settings.freeDeliveryAbove]);
+
   const [announceIdx, setAnnounceIdx] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setAnnounceIdx((prev) => (prev + 1) % ANNOUNCEMENT_SLIDES.length);
+      setAnnounceIdx((prev) => (prev + 1) % announcementSlides.length);
     }, 3600);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [announcementSlides.length]);
 
   const isHome = pathname === "/";
   const transparentMode = isHome && !scrolled;
@@ -251,9 +267,9 @@ export function StoreHeader() {
         >
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
             <div className="hidden md:flex items-center gap-1.5 text-[10px]">
-              {ANNOUNCEMENT_SLIDES.map((s, idx) => (
+              {announcementSlides.map((s, idx) => (
                 <button
-                  key={s.text}
+                  key={idx}
                   type="button"
                   onClick={() => setAnnounceIdx(idx)}
                   aria-label={`Slide ${idx + 1}`}
@@ -265,9 +281,9 @@ export function StoreHeader() {
             </div>
 
             <div className="relative h-5 flex-1 overflow-hidden text-center">
-              {ANNOUNCEMENT_SLIDES.map((slide, idx) => (
+              {announcementSlides.map((slide, idx) => (
                 <Link
-                  key={slide.text}
+                  key={idx}
                   href={slide.href}
                   className={`absolute inset-0 flex items-center justify-center font-medium transition-all duration-500 ${
                     announceIdx === idx

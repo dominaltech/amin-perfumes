@@ -22,7 +22,8 @@ import {
   Wind,
 } from "lucide-react";
 import { useAppState } from "@/components/providers/AppStateProvider";
-import { doesCouponMatchCategory } from "@/lib/coupon";
+import { doesCouponMatchProduct } from "@/lib/coupon";
+import { computeUniversalDelivery } from "@/lib/delivery";
 import { formatINR } from "@/lib/format";
 import { ProductCard } from "@/components/store/ProductCard";
 import { ProductReviewsSection } from "@/components/store/ProductReviewsSection";
@@ -130,15 +131,20 @@ export default function ProductDetailPage({
     touchStartX.current = null;
   };
 
-  const hasFreeDelivery = Boolean(product.showFreeDelivery);
+  const prodDelivery = computeUniversalDelivery(selectedVariant.price, settings);
+  const deliveryBadgeLabel = prodDelivery.isAlwaysFree
+    ? "Free Delivery Across India"
+    : prodDelivery.isFree
+    ? "Free Delivery Across India"
+    : prodDelivery.threshold > 0
+    ? `Free Delivery on orders ${formatINR(prodDelivery.threshold)}+ (${formatINR(prodDelivery.baseCharge)} below)`
+    : `Standard Delivery ${formatINR(prodDelivery.baseCharge)} Across India`;
 
   const checkPincode = (e: React.FormEvent) => {
     e.preventDefault();
     if (/^\d{6}$/.test(pincode.trim())) {
       setPincodeStatus(
-        hasFreeDelivery
-          ? `Free Delivery Across India to ${pincode} — Estimated 2–3 business days.`
-          : `Standard Pan-India Delivery to ${pincode} — Estimated 2–3 business days.`
+        `${deliveryBadgeLabel} to ${pincode} — Estimated 2–3 business days.`
       );
     } else {
       setPincodeStatus("Please enter a valid 6-digit Indian pincode.");
@@ -330,12 +336,10 @@ export default function ProductDetailPage({
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {hasFreeDelivery && (
-                  <span className="inline-flex items-center gap-1.5 rounded border border-[#D9C7B2] bg-[#FAF6F0] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#654D3E]">
-                    <Truck className="h-3.5 w-3.5 text-[#B88933]" />
-                    Free Delivery Across India
-                  </span>
-                )}
+                <span className="inline-flex items-center gap-1.5 rounded border border-[#D9C7B2] bg-[#FAF6F0] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#654D3E]">
+                  <Truck className="h-3.5 w-3.5 text-[#B88933]" />
+                  {deliveryBadgeLabel}
+                </span>
                 {discoveryRewardEligible &&
                   !product.isDiscoverySet &&
                   String(product.category ?? "").trim().toLowerCase() ===
@@ -354,7 +358,7 @@ export default function ProductDetailPage({
                   (cp) =>
                     cp.isActive &&
                     new Date(cp.expiryDate).getTime() >= Date.now() &&
-                    doesCouponMatchCategory(cp, product.category)
+                    doesCouponMatchProduct(cp, product)
                 );
                 if (eligibleCoupons.length === 0) return null;
                 return (
