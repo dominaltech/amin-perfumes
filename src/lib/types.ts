@@ -260,7 +260,6 @@ export interface ShopSettings {
   shipprimeLiveRatesEnabled?: boolean;
   shipprimeAutoCreateOrder?: boolean;
   shipprimeAutoPack?: boolean;
-  shipprimePreferredTpls?: string[];
   shipprimePickupPincode?: string;
   shipprimeDefaultWeightGrams?: number;
   shipprimeDefaultLengthCm?: number;

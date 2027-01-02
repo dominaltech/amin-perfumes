@@ -154,7 +154,6 @@ export async function getPublicSettings() {
       shipprimeLiveRatesEnabled: false,
       shipprimeAutoCreateOrder: true,
       shipprimeAutoPack: false,
-      shipprimePreferredTpls: ["XPRESSBEES", "DTDC", "SHADOWFAX", "DELHIVERY"],
       shipprimePickupPincode: "413001",
       shipprimeDefaultWeightGrams: 500,
       shipprimeDefaultLengthCm: 15,
@@ -219,9 +218,6 @@ export async function getPublicSettings() {
       typeof data.shipprimeAutoPack === "boolean"
         ? data.shipprimeAutoPack
         : false,
-    shipprimePreferredTpls: Array.isArray(data.shipprimePreferredTpls)
-      ? (data.shipprimePreferredTpls as string[])
-      : ["XPRESSBEES", "DTDC", "SHADOWFAX", "DELHIVERY"],
     shipprimePickupPincode: String(
       data.shipprimePickupPincode || data.shiprocketPickupPincode || "413001"
     ),
@@ -645,7 +641,6 @@ export async function computeOrderQuote(
         deliveryPincode: cleanPin,
         expectedState: options?.state,
         weightGrams: parcel.weightGrams,
-        preferredTpls: spConfig.preferredTpls,
       });
 
       if (!svc.serviceable) {

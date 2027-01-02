@@ -10,7 +10,6 @@ export interface ShipprimeRuntimeConfig {
   liveRatesEnabled: boolean;
   autoCreateOrder: boolean;
   autoPack: boolean;
-  preferredTpls: string[];
   pickupAddress: {
     name: string;
     phone: string;
@@ -123,11 +122,6 @@ export async function getShipprimeRuntimeConfig(
   }
 
   const creds = getShipprimeCredentials();
-  const preferredRaw = Array.isArray(row?.shipprimePreferredTpls)
-    ? (row!.shipprimePreferredTpls as unknown[]).map((t) =>
-        String(t).trim().toUpperCase()
-      ).filter(Boolean)
-    : ["XPRESSBEES", "DTDC", "SHADOWFAX", "DELHIVERY"];
 
   const defaultWeightGrams = Math.max(
     50,
@@ -158,7 +152,6 @@ export async function getShipprimeRuntimeConfig(
       typeof row?.shipprimeAutoPack === "boolean"
         ? row.shipprimeAutoPack
         : false,
-    preferredTpls: preferredRaw,
     pickupAddress: {
       name: String(row?.shipprimePickupName || "AMiN PERFUMES").trim().slice(0, 200),
       phone: cleanTenDigitPhone(row?.shipprimePickupPhone, "7020754990"),
@@ -382,7 +375,6 @@ export async function checkShipprimeServiceability(params: {
   deliveryPincode: string;
   expectedState?: string;
   weightGrams: number;
-  preferredTpls?: string[];
 }): Promise<ShipprimeEstimateResult> {
   const pickup = cleanSixDigitPin(params.pickupPincode);
   const delivery = cleanSixDigitPin(params.deliveryPincode, "");
@@ -487,13 +479,9 @@ export async function checkShipprimeServiceability(params: {
     rtoCharge: Number(r.rtoCharge ?? 0),
   }));
 
-  // Respect configured TPL preference list if provided; else cheapest first
-  const prefs = (params.preferredTpls ?? []).map((t) => t.toUpperCase());
-  const preferredRates =
-    prefs.length > 0 ? rates.filter((r) => prefs.includes(r.courier)) : rates;
-  const candidatePool = preferredRates.length > 0 ? preferredRates : rates;
+  // Return all rates and pick the cheapest as the estimate; ShipPrime portal handles default courier assignment
   const selectedRate =
-    candidatePool
+    rates
       .slice()
       .sort((a, b) => a.totalCharge - b.totalCharge)[0] ?? null;
 
@@ -519,7 +507,6 @@ export async function createShipprimeOrderForOrder(
   orderId: string,
   overrides?: {
     weightGrams?: number;
-    preferredTpls?: string[];
     autoPack?: boolean;
   }
 ) {
@@ -574,12 +561,7 @@ export async function createShipprimeOrderForOrder(
 
   const weightGrams = Math.max(
     50,
-    Math.round(
-      overrides?.weightGrams ??
-        (order.packageWeightKg != null
-          ? Number(order.packageWeightKg) * 1000
-          : computed.weightGrams)
-    )
+    Math.round(overrides?.weightGrams ?? computed.weightGrams)
   );
 
   const addr = (order.shippingAddress ?? {}) as Record<string, unknown>;
@@ -603,14 +585,6 @@ export async function createShipprimeOrderForOrder(
     )
   );
 
-  const tpls = (
-    overrides?.preferredTpls && overrides.preferredTpls.length > 0
-      ? overrides.preferredTpls
-      : cfg.preferredTpls
-  )
-    .map((t) => t.trim().toUpperCase())
-    .filter(Boolean);
-
   const isCodOrder =
     order.paymentMode === "COD" || order.paymentMode === "PARTIAL_COD";
   const collectibleAmount = isCodOrder
@@ -629,7 +603,6 @@ export async function createShipprimeOrderForOrder(
     weightGrams,
     declaredValue,
     autoPack: overrides?.autoPack ?? cfg.autoPack,
-    ...(tpls.length > 0 ? { preferredTpls: tpls } : {}),
     items: items.slice(0, 50).map((it) => ({
       name: `${String(it.productName)} (${String(it.mlSize)})`.slice(0, 200),
       sku: String(it.sku || "AMIN-SKU").slice(0, 64),
